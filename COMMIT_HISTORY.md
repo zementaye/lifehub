@@ -6,10 +6,12 @@ Auto-generated from git log - do not hand-edit. Regenerate with:
 .\scripts\Update-CommitHistory.ps1
 ```
 
-Last updated: 2026-10-21 14:01
+Last updated: 2026-11-30 06:40
 
 ---
 
+- **2026-11-30** 01e185d - Add Bucket List page under Tasks with sections (Fitness, Travel, etc.) (Zemen)
+- **2026-10-21** 14d24e7 - Update commit history (Zemen)
 - **2026-10-21** 6e665a8 - Skip scheduler on Vercel, pin Python 3.12 for the Vercel copy (Zemen)
 - **2026-10-21** aa8ec02 - Refresh commit history (Zemen)
 - **2026-10-21** d0c3533 - Remove in-app self-ping job from scheduler (Zemen)
