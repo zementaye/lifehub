@@ -1364,8 +1364,21 @@ and progress bar per section plus an overall bar; ticking an item uses the
 same instant checkbox behaviour as To Do and Habits. New `bucket_list`
 table (created on startup, no manual migration), added to the account
 delete/orphan-claim list, the JSON export, and the admin content counts.
-Sections live in `db.BUCKET_CATEGORIES`; adding one is a one-line change.
+(The fixed section list was replaced the same day by user-managed sections — see below.)
 
 Changed files: `db.py`, `app.py`, `templates/base.html`,
 `templates/bucket_list.html` (new), `static/style.css`, `README.md`,
 `CHAT_HISTORY.md`.
+
+**Bucket List sections are now user-managed (＋/−).** Sections moved out of
+a hard-coded list into a per-user `bucket_categories` table. The first visit
+seeds the nine starter sections (`db.DEFAULT_BUCKET_CATEGORIES`), flagged
+with a settings key so removing them all doesn't bring them back. "＋ Add a
+section" (name + optional emoji, case-insensitive duplicate check, max 30)
+creates one; the − on a section card removes it *and its items* after a
+confirm that states how many. Empty sections now show (so they can be
+removed), and the New Item form's section list is the user's own. The new
+table is in account deletion, the JSON export and the orphan-claim list.
+
+Changed files: `db.py`, `app.py`, `templates/bucket_list.html`,
+`static/style.css`, `README.md`, `CHAT_HISTORY.md`.

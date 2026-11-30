@@ -2505,46 +2505,50 @@ def delete_todo(todo_id):
 
 
 # ── Bucket list ──────────────────────────────────────────────────────────
-# Long-horizon "things I want to do someday", grouped into sections
-# (Fitness, Travel, ...) defined by db.BUCKET_CATEGORIES. Deliberately its own
-# table rather than reusing todos: items here have a category, optional notes
-# and an optional target date, and shouldn't show up in the To Do page or its
-# open-count on the AI summary.
+# Long-horizon "things I want to do someday", grouped into sections the user
+# manages themselves (bucket_categories — the +/- buttons on the page, seeded
+# with db.DEFAULT_BUCKET_CATEGORIES). Deliberately its own table rather than
+# reusing todos: items here have a section, optional notes and an optional
+# target date, and shouldn't show up in the To Do page or its open-count on
+# the AI summary. bucket_list.category stores the section's name.
 
 @app.route("/bucket-list")
 @login_required
 def bucket_list():
+    categories = db.get_bucket_categories(g.user_id)
     with db.get_conn() as conn:
         rows = conn.execute(
             "SELECT * FROM bucket_list WHERE user_id = ? ORDER BY done, created_at DESC",
             (g.user_id,),
         ).fetchall()
 
-    known = {name for name, _ in db.BUCKET_CATEGORIES}
-    by_category = {name: [] for name, _ in db.BUCKET_CATEGORIES}
+    by_name = {c["name"]: [] for c in categories}
+    orphans = []
     for r in rows:
-        # A category that's since been removed from BUCKET_CATEGORIES would
-        # otherwise vanish from the page — fold it into "Other" instead.
-        by_category[r["category"] if r["category"] in known else "Other"].append(r)
+        (by_name[r["category"]] if r["category"] in by_name else orphans).append(r)
 
-    groups = []
-    for name, emoji in db.BUCKET_CATEGORIES:
-        items = by_category[name]
-        if not items:
-            continue
+    def build(cat_id, name, emoji, items):
         done = sum(1 for i in items if i["done"])
-        groups.append({
-            "name": name, "emoji": emoji, "items": items,
-            "done": done, "total": len(items),
-            "percent": round(done * 100 / len(items)),
-        })
+        total = len(items)
+        return {
+            "id": cat_id, "name": name, "emoji": emoji, "items": items,
+            "done": done, "total": total,
+            "percent": round(done * 100 / total) if total else 0,
+        }
+
+    groups = [build(c["id"], c["name"], c["emoji"], by_name[c["name"]]) for c in categories]
+    # Items whose section no longer exists (shouldn't happen — removing a
+    # section removes its items — but don't let them silently vanish).
+    if orphans:
+        groups.append(build(None, "Uncategorized", "📌", orphans))
 
     total = len(rows)
     total_done = sum(1 for r in rows if r["done"])
     return render_template(
         "bucket_list.html",
-        groups=groups, categories=db.BUCKET_CATEGORIES,
+        groups=groups, categories=categories,
         total=total, total_done=total_done,
+        category_limit=db.BUCKET_CATEGORY_LIMIT,
     )
 
 
@@ -2555,9 +2559,11 @@ def add_bucket_item():
     if not title:
         return redirect(url_for("bucket_list"))
 
-    category = request.form.get("category", "Other")
-    if category not in {name for name, _ in db.BUCKET_CATEGORIES}:
-        category = "Other"
+    names = {c["name"] for c in db.get_bucket_categories(g.user_id)}
+    category = request.form.get("category", "")
+    if category not in names:
+        flash("Pick one of your sections first — use ＋ Add a section if you don't have one yet.")
+        return redirect(url_for("bucket_list"))
 
     notes = request.form.get("notes", "").strip()[:500] or None
 
@@ -2575,6 +2581,61 @@ def add_bucket_item():
             (g.user_id, title, category, notes, target_date, db.now()),
         )
     flash(f"Added to your bucket list ({category}): {title}")
+    return redirect(url_for("bucket_list"))
+
+
+@app.route("/bucket-list/categories", methods=["POST"])
+@login_required
+def add_bucket_category():
+    """The ＋ button: adds a new section."""
+    name = " ".join(request.form.get("name", "").split())[:40]
+    emoji = request.form.get("emoji", "").strip()[:8] or "📌"
+    if not name:
+        return redirect(url_for("bucket_list"))
+
+    existing = db.get_bucket_categories(g.user_id)
+    if len(existing) >= db.BUCKET_CATEGORY_LIMIT:
+        flash(f"You can have up to {db.BUCKET_CATEGORY_LIMIT} sections — remove one first.")
+        return redirect(url_for("bucket_list"))
+    if name.lower() in {c["name"].lower() for c in existing}:
+        flash(f"You already have a section called {name}.")
+        return redirect(url_for("bucket_list"))
+
+    position = max((c["position"] for c in existing), default=-1) + 1
+    with db.get_conn() as conn:
+        conn.execute(
+            "INSERT INTO bucket_categories (user_id, name, emoji, position, created_at) VALUES (?,?,?,?,?)",
+            (g.user_id, name, emoji, position, db.now()),
+        )
+    flash(f"Added section: {emoji} {name}")
+    return redirect(url_for("bucket_list"))
+
+
+@app.route("/bucket-list/categories/<int:category_id>/delete", methods=["POST"])
+@login_required
+def delete_bucket_category(category_id):
+    """The − button: removes a section along with every item in it (the page
+    asks for confirmation first, and says how many items that is)."""
+    with db.get_conn() as conn:
+        cat = conn.execute(
+            "SELECT name FROM bucket_categories WHERE id = ? AND user_id = ?",
+            (category_id, g.user_id),
+        ).fetchone()
+        if not cat:
+            return redirect(url_for("bucket_list"))
+        removed = conn.execute(
+            "SELECT COUNT(*) AS n FROM bucket_list WHERE user_id = ? AND category = ?",
+            (g.user_id, cat["name"]),
+        ).fetchone()["n"]
+        conn.execute(
+            "DELETE FROM bucket_list WHERE user_id = ? AND category = ?",
+            (g.user_id, cat["name"]),
+        )
+        conn.execute(
+            "DELETE FROM bucket_categories WHERE id = ? AND user_id = ?",
+            (category_id, g.user_id),
+        )
+    flash(f"Removed section {cat['name']}" + (f" and its {removed} item(s)." if removed else "."))
     return redirect(url_for("bucket_list"))
 
 
@@ -4283,7 +4344,7 @@ def export_data():
     user_id = g.user_id
     tables = [
         "profile", "weight_entries", "sessions", "custom_foods", "food_log",
-        "documents", "reminders", "habits", "habit_checkins", "bucket_list", "budget_categories",
+        "documents", "reminders", "habits", "habit_checkins", "bucket_list", "bucket_categories", "budget_categories",
         "transactions", "recurring_transactions", "savings_goals", "savings_contributions", "settings",
     ]
     # habit_checkins and savings_contributions don't carry user_id directly

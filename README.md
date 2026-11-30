@@ -16,7 +16,7 @@ that needs to reach you (reminders, unfinished habits).
   themselves every month and notify you when they post
 - **Reminders** — one-off, monthly, or yearly, sent via Telegram, with quick snooze (3d/7d)
 - **Habits** — daily/weekly/monthly recurring checklist with streak tracking (🔥) and Telegram nudges
-- **Bucket List** — long-term "someday" goals grouped into sections (Fitness, Travel, Adventure, Career, …) with per-section progress, optional target dates and notes
+- **Bucket List** — long-term "someday" goals grouped into sections you manage yourself (＋/− buttons; starts with Fitness, Travel, Adventure, Career, …) with per-section progress, optional target dates and notes
 - **Passwords** — a small password vault, encrypted at rest (see "About the Passwords section" below)
 - **Notes** — quick free-text notes, editable in place
 - **Settings** — Telegram bot connection, timezone, currency, nutrition goals, and notification

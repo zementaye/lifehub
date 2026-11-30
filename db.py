@@ -191,6 +191,15 @@ CREATE TABLE IF NOT EXISTS todos (
     completed_at REAL
 );
 
+CREATE TABLE IF NOT EXISTS bucket_categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    name TEXT NOT NULL,
+    emoji TEXT NOT NULL DEFAULT '📌',
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS bucket_list (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER,
@@ -433,7 +442,7 @@ _MIGRATIONS = [
 # (user_id IS NULL) rows when the very first account is created.
 _USER_SCOPED_TABLES = [
     "profile", "weight_entries", "sessions", "custom_foods", "food_log",
-    "documents", "reminders", "habits", "todos", "bucket_list", "settings",
+    "documents", "reminders", "habits", "todos", "bucket_list", "bucket_categories", "settings",
     "budget_categories", "transactions", "recurring_transactions",
     "savings_goals", "passwords", "notes", "note_images", "note_voice", "notifications",
     "workout_exercises", "workout_sets",
@@ -661,11 +670,11 @@ def init_db() -> None:
             conn.execute("UPDATE users SET email_verified_at = created_at WHERE email_verified_at IS NULL")
 
 
-# Bucket list sections, in the order they're shown on the page. The name is
-# what's stored in bucket_list.category (and checked against this list on
-# every insert), the emoji is display-only. To add a section, add a line
-# here — no migration needed since the column is plain text.
-BUCKET_CATEGORIES = [
+# Starter sections every user gets the first time they open the Bucket List
+# page. After that the sections are theirs: the +/- buttons on the page add
+# and remove rows in bucket_categories, and editing this list changes nothing
+# for existing users (only for accounts that haven't opened the page yet).
+DEFAULT_BUCKET_CATEGORIES = [
     ("Fitness", "💪"),
     ("Travel", "✈️"),
     ("Adventure", "🧗"),
@@ -676,6 +685,32 @@ BUCKET_CATEGORIES = [
     ("Family & Friends", "👨‍👩‍👧"),
     ("Other", "✨"),
 ]
+BUCKET_CATEGORY_LIMIT = 30
+
+
+def get_bucket_categories(user_id: int):
+    """This user's bucket list sections in display order. The first call for
+    a user seeds DEFAULT_BUCKET_CATEGORIES; a settings flag records that it
+    happened, so a user who later removes every section doesn't get the
+    defaults back on the next visit."""
+    if not get_setting(user_id, "bucket_categories_seeded"):
+        with get_conn() as conn:
+            have = conn.execute(
+                "SELECT COUNT(*) AS n FROM bucket_categories WHERE user_id = ?", (user_id,)
+            ).fetchone()["n"]
+            if not have:
+                for pos, (name, emoji) in enumerate(DEFAULT_BUCKET_CATEGORIES):
+                    conn.execute(
+                        "INSERT INTO bucket_categories (user_id, name, emoji, position, created_at) "
+                        "VALUES (?,?,?,?,?)",
+                        (user_id, name, emoji, pos, now()),
+                    )
+        set_setting(user_id, "bucket_categories_seeded", "1")
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM bucket_categories WHERE user_id = ? ORDER BY position, id",
+            (user_id,),
+        ).fetchall()
 
 
 def now() -> float:

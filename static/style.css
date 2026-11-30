@@ -3199,3 +3199,18 @@ body[data-theme="light"] .calendar-note-form select { color-scheme: light; }
   display: inline-block; text-decoration: none;
 }
 .bucket-notes { display: block; margin-top: 2px; color: var(--muted); font-size: 0.8rem; }
+
+/* Bucket list — add/remove section controls */
+.bucket-head-right { display: inline-flex; align-items: center; gap: 8px; }
+.bucket-add-section summary {
+  cursor: pointer; list-style: none; font-weight: 600; color: var(--accent); user-select: none;
+}
+.bucket-add-section summary::-webkit-details-marker { display: none; }
+.bucket-plus { font-family: var(--font-mono); font-size: 1.1rem; margin-right: 4px; }
+.bucket-add-section[open] summary { margin-bottom: 6px; }
+.bucket-emoji-input { width: 90px; }
+button.bucket-minus {
+  font-family: var(--font-mono); font-size: 1.15rem; line-height: 1; padding: 2px 9px;
+  border: 1px solid var(--border);
+}
+button.bucket-minus:hover { color: var(--danger); border-color: var(--danger); }

@@ -1,18 +1,19 @@
 {% extends "base.html" %}
 {% block title %}Bucket List — Life Hub{% endblock %}
-{% block meta_description %}Keep a bucket list of things to do someday, grouped by Fitness, Travel and more, in Life Hub.{% endblock %}
+{% block meta_description %}Keep a bucket list of things to do someday, grouped into sections you choose, in Life Hub.{% endblock %}
 {% block content %}
 <h1>Bucket List</h1>
 
 <div class="card">
   <h3>New Bucket List Item</h3>
   <p class="muted">Something you want to do someday. Pick a section so it lands in the right place — a target date and notes are optional.</p>
+  {% if categories %}
   <form method="post" action="{{ url_for('add_bucket_item') }}" class="inline-form">
     <label>What do you want to do? <input type="text" name="title" maxlength="200" placeholder="e.g. Run a half marathon" required></label>
     <label>Section
       <select name="category">
-        {% for name, emoji in categories %}
-          <option value="{{ name }}">{{ emoji }} {{ name }}</option>
+        {% for c in categories %}
+          <option value="{{ c.name }}">{{ c.emoji }} {{ c.name }}</option>
         {% endfor %}
       </select>
     </label>
@@ -20,6 +21,28 @@
     <label>Notes (optional) <input type="text" name="notes" maxlength="500" placeholder="e.g. Addis Ababa Great Run"></label>
     <button type="submit">Add</button>
   </form>
+  {% else %}
+    <p class="muted">You don't have any sections yet — add one below first.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <details class="bucket-add-section" {{ 'open' if not categories }}>
+    <summary><span class="bucket-plus" aria-hidden="true">＋</span> Add a section</summary>
+    {% if categories|length < category_limit %}
+    <form method="post" action="{{ url_for('add_bucket_category') }}" class="inline-form">
+      <label>Section name <input type="text" name="name" maxlength="40" placeholder="e.g. Food" required></label>
+      <label>Emoji (optional) <input type="text" name="emoji" maxlength="8" list="bucket-emoji-options" placeholder="📌" class="bucket-emoji-input"></label>
+      <datalist id="bucket-emoji-options">
+        {% for e in ['🍜','🏔️','🎵','🏠','🌱','🎓','🏆','🌍','📷','🙏','🚗','🎮'] %}<option value="{{ e }}"></option>{% endfor %}
+      </datalist>
+      <button type="submit">Add section</button>
+    </form>
+    <p class="muted" style="margin-top:8px;">Use the − on a section to remove it. Removing a section also removes the items in it.</p>
+    {% else %}
+      <p class="muted">You've reached the limit of {{ category_limit }} sections — remove one to add another.</p>
+    {% endif %}
+  </details>
 </div>
 
 {% if total %}
@@ -33,39 +56,51 @@
       <div class="bucket-bar-fill" style="width: {{ (total_done * 100 / total) | round | int }}%;"></div>
     </div>
   </div>
+{% endif %}
 
-  {% for grp in groups %}
-    <div class="card wide">
-      <div class="bucket-head">
-        <h3>{{ grp.emoji }} {{ grp.name }}</h3>
+{% for grp in groups %}
+  <div class="card wide">
+    <div class="bucket-head">
+      <h3>{{ grp.emoji }} {{ grp.name }}</h3>
+      <span class="bucket-head-right">
         <span class="bucket-count">{{ grp.done }}/{{ grp.total }}</span>
-      </div>
-      <div class="bucket-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ grp.percent }}">
-        <div class="bucket-bar-fill" style="width: {{ grp.percent }}%;"></div>
-      </div>
-      <ul class="checklist interactive">
-        {% for i in grp["items"] %}
-          <li class="{{ 'done' if i.done }}" data-item-id="bucket-{{ i.id }}">
-            <form method="post" action="{{ url_for('uncheck_bucket_item' if i.done else 'check_bucket_item', item_id=i.id) }}" class="checkbox-form"
-                  data-check-url="{{ url_for('check_bucket_item', item_id=i.id) }}" data-uncheck-url="{{ url_for('uncheck_bucket_item', item_id=i.id) }}">
-              <button type="submit" class="checkbox-btn {{ 'checked' if i.done }}" aria-label="{{ 'Mark not done' if i.done else 'Mark done' }}"></button>
-            </form>
-            <span>
-              {{ i.title }}
-              {% if i.target_date and not i.done %}<span class="bucket-chip" title="Target date">🎯 {{ i.target_date }}</span>{% endif %}
-              {% if i.notes %}<small class="bucket-notes">{{ i.notes }}</small>{% endif %}
-            </span>
-            <form method="post" action="{{ url_for('delete_bucket_item', item_id=i.id) }}" class="delete-form" data-confirm="Delete {{ i.title }}?">
-              <button class="btn-icon" title="Remove from bucket list">🗑️</button>
-            </form>
-          </li>
-        {% endfor %}
-      </ul>
+        {% if grp.id %}
+        <form method="post" action="{{ url_for('delete_bucket_category', category_id=grp.id) }}" class="delete-form"
+              data-confirm="Remove the {{ grp.name }} section{% if grp.total %} and its {{ grp.total }} item{{ 's' if grp.total != 1 }}{% endif %}?">
+          <button class="btn-icon bucket-minus" title="Remove this section" aria-label="Remove {{ grp.name }} section">−</button>
+        </form>
+        {% endif %}
+      </span>
     </div>
-  {% endfor %}
+    <div class="bucket-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ grp.percent }}">
+      <div class="bucket-bar-fill" style="width: {{ grp.percent }}%;"></div>
+    </div>
+    {% if grp['items'] %}
+    <ul class="checklist interactive">
+      {% for i in grp['items'] %}
+        <li class="{{ 'done' if i.done }}" data-item-id="bucket-{{ i.id }}">
+          <form method="post" action="{{ url_for('uncheck_bucket_item' if i.done else 'check_bucket_item', item_id=i.id) }}" class="checkbox-form"
+                data-check-url="{{ url_for('check_bucket_item', item_id=i.id) }}" data-uncheck-url="{{ url_for('uncheck_bucket_item', item_id=i.id) }}">
+            <button type="submit" class="checkbox-btn {{ 'checked' if i.done }}" aria-label="{{ 'Mark not done' if i.done else 'Mark done' }}"></button>
+          </form>
+          <span>
+            {{ i.title }}
+            {% if i.target_date and not i.done %}<span class="bucket-chip" title="Target date">🎯 {{ i.target_date }}</span>{% endif %}
+            {% if i.notes %}<small class="bucket-notes">{{ i.notes }}</small>{% endif %}
+          </span>
+          <form method="post" action="{{ url_for('delete_bucket_item', item_id=i.id) }}" class="delete-form" data-confirm="Delete {{ i.title }}?">
+            <button class="btn-icon" title="Remove from bucket list">🗑️</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+      <p class="muted">Nothing here yet — add something above and pick {{ grp.name }}.</p>
+    {% endif %}
+  </div>
 {% else %}
   <div class="card wide">
-    <p class="muted">Your bucket list is empty — add your first item above. Sections: {% for name, emoji in categories %}{{ emoji }} {{ name }}{{ ', ' if not loop.last }}{% endfor %}.</p>
+    <p class="muted">No sections yet — open "Add a section" above to create your first one.</p>
   </div>
-{% endif %}
+{% endfor %}
 {% endblock %}
