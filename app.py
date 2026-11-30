@@ -2504,6 +2504,112 @@ def delete_todo(todo_id):
     return redirect(url_for("reminders"))
 
 
+# ── Bucket list ──────────────────────────────────────────────────────────
+# Long-horizon "things I want to do someday", grouped into sections
+# (Fitness, Travel, ...) defined by db.BUCKET_CATEGORIES. Deliberately its own
+# table rather than reusing todos: items here have a category, optional notes
+# and an optional target date, and shouldn't show up in the To Do page or its
+# open-count on the AI summary.
+
+@app.route("/bucket-list")
+@login_required
+def bucket_list():
+    with db.get_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM bucket_list WHERE user_id = ? ORDER BY done, created_at DESC",
+            (g.user_id,),
+        ).fetchall()
+
+    known = {name for name, _ in db.BUCKET_CATEGORIES}
+    by_category = {name: [] for name, _ in db.BUCKET_CATEGORIES}
+    for r in rows:
+        # A category that's since been removed from BUCKET_CATEGORIES would
+        # otherwise vanish from the page — fold it into "Other" instead.
+        by_category[r["category"] if r["category"] in known else "Other"].append(r)
+
+    groups = []
+    for name, emoji in db.BUCKET_CATEGORIES:
+        items = by_category[name]
+        if not items:
+            continue
+        done = sum(1 for i in items if i["done"])
+        groups.append({
+            "name": name, "emoji": emoji, "items": items,
+            "done": done, "total": len(items),
+            "percent": round(done * 100 / len(items)),
+        })
+
+    total = len(rows)
+    total_done = sum(1 for r in rows if r["done"])
+    return render_template(
+        "bucket_list.html",
+        groups=groups, categories=db.BUCKET_CATEGORIES,
+        total=total, total_done=total_done,
+    )
+
+
+@app.route("/bucket-list", methods=["POST"])
+@login_required
+def add_bucket_item():
+    title = request.form.get("title", "").strip()[:200]
+    if not title:
+        return redirect(url_for("bucket_list"))
+
+    category = request.form.get("category", "Other")
+    if category not in {name for name, _ in db.BUCKET_CATEGORIES}:
+        category = "Other"
+
+    notes = request.form.get("notes", "").strip()[:500] or None
+
+    target_date = request.form.get("target_date") or None
+    if target_date:
+        try:
+            date.fromisoformat(target_date)
+        except ValueError:
+            target_date = None
+
+    with db.get_conn() as conn:
+        conn.execute(
+            "INSERT INTO bucket_list (user_id, title, category, notes, target_date, done, created_at) "
+            "VALUES (?,?,?,?,?,0,?)",
+            (g.user_id, title, category, notes, target_date, db.now()),
+        )
+    flash(f"Added to your bucket list ({category}): {title}")
+    return redirect(url_for("bucket_list"))
+
+
+@app.route("/bucket-list/<int:item_id>/check", methods=["POST"])
+@login_required
+def check_bucket_item(item_id):
+    with db.get_conn() as conn:
+        conn.execute(
+            "UPDATE bucket_list SET done = 1, completed_at = ? WHERE id = ? AND user_id = ?",
+            (db.now(), item_id, g.user_id),
+        )
+    return redirect(url_for("bucket_list"))
+
+
+@app.route("/bucket-list/<int:item_id>/uncheck", methods=["POST"])
+@login_required
+def uncheck_bucket_item(item_id):
+    with db.get_conn() as conn:
+        conn.execute(
+            "UPDATE bucket_list SET done = 0, completed_at = NULL WHERE id = ? AND user_id = ?",
+            (item_id, g.user_id),
+        )
+    return redirect(url_for("bucket_list"))
+
+
+@app.route("/bucket-list/<int:item_id>/delete", methods=["POST"])
+@login_required
+def delete_bucket_item(item_id):
+    with db.get_conn() as conn:
+        conn.execute(
+            "DELETE FROM bucket_list WHERE id = ? AND user_id = ?", (item_id, g.user_id)
+        )
+    return redirect(url_for("bucket_list"))
+
+
 # ── Budget ───────────────────────────────────────────────────────────────
 
 def _augment_savings_goal(g_row):
@@ -4177,7 +4283,7 @@ def export_data():
     user_id = g.user_id
     tables = [
         "profile", "weight_entries", "sessions", "custom_foods", "food_log",
-        "documents", "reminders", "habits", "habit_checkins", "budget_categories",
+        "documents", "reminders", "habits", "habit_checkins", "bucket_list", "budget_categories",
         "transactions", "recurring_transactions", "savings_goals", "savings_contributions", "settings",
     ]
     # habit_checkins and savings_contributions don't carry user_id directly

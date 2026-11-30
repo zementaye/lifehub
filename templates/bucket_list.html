@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Bucket List — Life Hub{% endblock %}
+{% block meta_description %}Keep a bucket list of things to do someday, grouped by Fitness, Travel and more, in Life Hub.{% endblock %}
+{% block content %}
+<h1>Bucket List</h1>
+
+<div class="card">
+  <h3>New Bucket List Item</h3>
+  <p class="muted">Something you want to do someday. Pick a section so it lands in the right place — a target date and notes are optional.</p>
+  <form method="post" action="{{ url_for('add_bucket_item') }}" class="inline-form">
+    <label>What do you want to do? <input type="text" name="title" maxlength="200" placeholder="e.g. Run a half marathon" required></label>
+    <label>Section
+      <select name="category">
+        {% for name, emoji in categories %}
+          <option value="{{ name }}">{{ emoji }} {{ name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Target date (optional) <input type="date" name="target_date"></label>
+    <label>Notes (optional) <input type="text" name="notes" maxlength="500" placeholder="e.g. Addis Ababa Great Run"></label>
+    <button type="submit">Add</button>
+  </form>
+</div>
+
+{% if total %}
+  <div class="card wide">
+    <h3>Overall progress</h3>
+    <div class="bucket-head">
+      <span class="muted">{{ total_done }} of {{ total }} done</span>
+      <span class="bucket-count">{{ (total_done * 100 / total) | round | int }}%</span>
+    </div>
+    <div class="bucket-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ (total_done * 100 / total) | round | int }}">
+      <div class="bucket-bar-fill" style="width: {{ (total_done * 100 / total) | round | int }}%;"></div>
+    </div>
+  </div>
+
+  {% for grp in groups %}
+    <div class="card wide">
+      <div class="bucket-head">
+        <h3>{{ grp.emoji }} {{ grp.name }}</h3>
+        <span class="bucket-count">{{ grp.done }}/{{ grp.total }}</span>
+      </div>
+      <div class="bucket-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ grp.percent }}">
+        <div class="bucket-bar-fill" style="width: {{ grp.percent }}%;"></div>
+      </div>
+      <ul class="checklist interactive">
+        {% for i in grp["items"] %}
+          <li class="{{ 'done' if i.done }}" data-item-id="bucket-{{ i.id }}">
+            <form method="post" action="{{ url_for('uncheck_bucket_item' if i.done else 'check_bucket_item', item_id=i.id) }}" class="checkbox-form"
+                  data-check-url="{{ url_for('check_bucket_item', item_id=i.id) }}" data-uncheck-url="{{ url_for('uncheck_bucket_item', item_id=i.id) }}">
+              <button type="submit" class="checkbox-btn {{ 'checked' if i.done }}" aria-label="{{ 'Mark not done' if i.done else 'Mark done' }}"></button>
+            </form>
+            <span>
+              {{ i.title }}
+              {% if i.target_date and not i.done %}<span class="bucket-chip" title="Target date">🎯 {{ i.target_date }}</span>{% endif %}
+              {% if i.notes %}<small class="bucket-notes">{{ i.notes }}</small>{% endif %}
+            </span>
+            <form method="post" action="{{ url_for('delete_bucket_item', item_id=i.id) }}" class="delete-form" data-confirm="Delete {{ i.title }}?">
+              <button class="btn-icon" title="Remove from bucket list">🗑️</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endfor %}
+{% else %}
+  <div class="card wide">
+    <p class="muted">Your bucket list is empty — add your first item above. Sections: {% for name, emoji in categories %}{{ emoji }} {{ name }}{{ ', ' if not loop.last }}{% endfor %}.</p>
+  </div>
+{% endif %}
+{% endblock %}

@@ -191,6 +191,18 @@ CREATE TABLE IF NOT EXISTS todos (
     completed_at REAL
 );
 
+CREATE TABLE IF NOT EXISTS bucket_list (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'Other',
+    notes TEXT,
+    target_date TEXT,             -- optional "someday by" date, ISO yyyy-mm-dd
+    done INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL,
+    completed_at REAL
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     user_id INTEGER,
     key TEXT NOT NULL,
@@ -421,7 +433,7 @@ _MIGRATIONS = [
 # (user_id IS NULL) rows when the very first account is created.
 _USER_SCOPED_TABLES = [
     "profile", "weight_entries", "sessions", "custom_foods", "food_log",
-    "documents", "reminders", "habits", "todos", "settings",
+    "documents", "reminders", "habits", "todos", "bucket_list", "settings",
     "budget_categories", "transactions", "recurring_transactions",
     "savings_goals", "passwords", "notes", "note_images", "note_voice", "notifications",
     "workout_exercises", "workout_sets",
@@ -647,6 +659,23 @@ def init_db() -> None:
             # retroactively locking already-active users out. Only accounts
             # created from this point forward go through real verification.
             conn.execute("UPDATE users SET email_verified_at = created_at WHERE email_verified_at IS NULL")
+
+
+# Bucket list sections, in the order they're shown on the page. The name is
+# what's stored in bucket_list.category (and checked against this list on
+# every insert), the emoji is display-only. To add a section, add a line
+# here — no migration needed since the column is plain text.
+BUCKET_CATEGORIES = [
+    ("Fitness", "💪"),
+    ("Travel", "✈️"),
+    ("Adventure", "🧗"),
+    ("Career", "💼"),
+    ("Learning", "📚"),
+    ("Money", "💰"),
+    ("Creative", "🎨"),
+    ("Family & Friends", "👨‍👩‍👧"),
+    ("Other", "✨"),
+]
 
 
 def now() -> float:
@@ -913,6 +942,7 @@ def delete_setting(user_id: int, key: str) -> None:
 _CONTENT_TABLES = [
     ("Habits", "habits"),
     ("To-dos", "todos"),
+    ("Bucket list", "bucket_list"),
     ("Notes", "notes"),
     ("Note images", "note_images"),
     ("Voice notes", "note_voice"),

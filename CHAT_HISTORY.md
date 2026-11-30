@@ -1353,3 +1353,19 @@ never run reminders anyway; on Render and locally nothing changes. Added
 database and secret key, never the Render/Turso ones.
 
 Changed files: `app.py`, `.python-version`, `CHAT_HISTORY.md`.
+
+## 2026-11-30
+
+**Bucket List page under Tasks.** New `/bucket-list` page (Tasks menu, after
+Calendar): add items with a title, a section (Fitness, Travel, Adventure,
+Career, Learning, Money, Creative, Family & Friends, Other), and optional
+target date and notes. Items are grouped by section with a done/total count
+and progress bar per section plus an overall bar; ticking an item uses the
+same instant checkbox behaviour as To Do and Habits. New `bucket_list`
+table (created on startup, no manual migration), added to the account
+delete/orphan-claim list, the JSON export, and the admin content counts.
+Sections live in `db.BUCKET_CATEGORIES`; adding one is a one-line change.
+
+Changed files: `db.py`, `app.py`, `templates/base.html`,
+`templates/bucket_list.html` (new), `static/style.css`, `README.md`,
+`CHAT_HISTORY.md`.
