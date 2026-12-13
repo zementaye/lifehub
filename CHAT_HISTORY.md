@@ -1437,3 +1437,16 @@ preview shows ETB amounts instead of `$`, matching the app's default currency.
 Changed files: `templates/budget.html`, `templates/base.html`,
 `templates/home.html`, `static/style.css`, `CHAT_HISTORY.md`.
 
+**Theme / palette audit.** Ran an automated contrast check (axe-core) across
+light + dark and all six palettes (amber, ocean, sunset, forest, grape, mono)
+on the landing page, login, dashboard, habits, budget, to-do, health,
+nutrition, notes and settings, and compared the habits page across all 12
+combinations side by side. Only one issue: the green "Healthy" tag in the
+landing page preview was 3.7:1 (needs 4.5:1 at that size) — darkened in
+`templates/home.html`. Noted but left alone: the landing page is always
+light regardless of the saved theme (it hard-codes `data-theme="light"`);
+the big date number on the dashboard's Next Up card uses `--rivet`, which is
+dim in dark mode (3.9:1, passes for large text but looks muted).
+
+Changed files: `templates/home.html`, `CHAT_HISTORY.md`.
+

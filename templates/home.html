@@ -598,7 +598,9 @@
   .mini-stat-value { font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; color: var(--ink); }
   .mini-stat-value small { font-size: 0.65rem; color: var(--muted); font-weight: 500; }
   .mini-stat-label { font-size: 0.7rem; color: var(--muted); }
-  .mini-tag { color: var(--success); }
+  /* --success on the light preview card was 3.7:1 at this small size;
+     darkened a touch to clear 4.5:1 without leaving the palette's green. */
+  .mini-tag { color: color-mix(in srgb, var(--success) 70%, black); }
   .mini-checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
   .mini-checklist li { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--ink); }
   .mini-checklist li.done { color: var(--muted); text-decoration: line-through; }
