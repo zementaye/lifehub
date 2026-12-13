@@ -593,6 +593,10 @@ body.auth-page {
   align-items: center;
   gap: 4px;
   width: 34px; height: 34px;
+  /* The global button rule adds padding that leaves the 34px circle too
+     little room, which collapsed the three bars to 0px tall (an empty
+     circle on phones). Zero it out and keep the bars from shrinking. */
+  padding: 0;
   border-radius: 50%;
   border: 1px solid var(--border);
   background: none;
@@ -601,6 +605,7 @@ body.auth-page {
 }
 .hamburger-btn span {
   display: block;
+  flex-shrink: 0;
   width: 15px; height: 2px;
   background: var(--muted);
   border-radius: 1px;

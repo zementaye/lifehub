@@ -1403,3 +1403,12 @@ four (Notes, To Do, Health, Vault), collapsing to 2 and 1 columns on small
 screens. No new colours — all existing CSS variables.
 
 Changed files: `templates/home.html`, `CHAT_HISTORY.md`.
+
+**Mobile menu button fix** (`static/style.css`). Running the logged-in app
+locally showed the hamburger button on phones was an empty circle: the global
+`button` padding left the 34px circle too little room, so the three bars
+collapsed to 0px tall — and that button is the only way to open the mobile
+nav. Added `padding: 0` and `flex-shrink: 0` on the bars; verified the bars
+render (2px each) and the drawer opens with every section listed.
+
+Changed files: `static/style.css`, `CHAT_HISTORY.md`.
