@@ -1382,3 +1382,24 @@ table is in account deletion, the JSON export and the orphan-claim list.
 
 Changed files: `db.py`, `app.py`, `templates/bucket_list.html`,
 `static/style.css`, `README.md`, `CHAT_HISTORY.md`.
+
+## 2026-12-13 — Vercel hosting + landing page UI pass
+
+**Vercel deployment.** LifeHub (`zementaye/lifehub`, `main`) is deployed on
+Vercel (project `lifehub`, production domain `lifehub-drab.vercel.app`) and
+now shares the same Turso database as Render via the env vars set in the
+Vercel project. Known limits on Vercel: the APScheduler reminder/Telegram
+job doesn't run (serverless), so Render still sends reminders until a Vercel
+cron route replaces it; uploads go to Backblaze B2.
+
+**Landing page UI pass** (`templates/home.html` only). The dashboard preview
+moved directly under the hero (it was fourth); emoji in the feature cards and
+floating hero toys replaced by one consistent inline-SVG icon set (coloured
+per card via `--tab-color`); hero calmed down by removing the starfield and
+cutting the draggable toys from six to four; blob layer now fades out at the
+hero's bottom edge and the hero's bottom padding was reduced; feature grid now
+has a lead row of three wider cards (Habits, Nutrition, Budget) over a row of
+four (Notes, To Do, Health, Vault), collapsing to 2 and 1 columns on small
+screens. No new colours — all existing CSS variables.
+
+Changed files: `templates/home.html`, `CHAT_HISTORY.md`.

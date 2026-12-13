@@ -729,12 +729,44 @@
     .cta-band::after { display: none !important; }
     .mobile-sticky-cta { transition: none !important; }
   }
+
+  /* ── UI pass: icons, calmer hero, feature rhythm ───────────────────── */
+  .orbit-icon { color: var(--accent); }
+  .orbit-icon svg { width: 22px; height: 22px; }
+  .feature-card .f-icon { color: var(--tab-color); }
+  .feature-card .f-icon svg { width: 22px; height: 22px; }
+  /* Preview now sits right under the hero: trim the hero's bottom gap
+     and tuck the preview up so the product is visible immediately. */
+  .hero { padding-bottom: 48px; }
+  .hero-blobs {
+    -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
+            mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
+  }
+  #preview { padding-top: 8px; }
+  #preview .section-sub { margin-bottom: 28px; }
+  /* Feature grid: three lead tools (Habits, Nutrition, Budget) get wider
+     cards; the four supporting tools sit in a tighter second row. */
+  .feature-grid { grid-template-columns: repeat(12, 1fr); }
+  .feature-card { grid-column: span 3; }
+  .feature-card:nth-child(-n+3) { grid-column: span 4; padding: 26px 24px; }
+  .feature-card:nth-child(-n+3) .f-icon { width: 52px; height: 52px; border-radius: 13px; }
+  .feature-card:nth-child(-n+3) .f-icon svg { width: 26px; height: 26px; }
+  .feature-card:nth-child(-n+3) h3 { font-size: 1.1rem; }
+  .feature-card:nth-child(-n+3) p { font-size: 0.93rem; }
+  @media (max-width: 900px) {
+    .feature-grid { grid-template-columns: repeat(2, 1fr); }
+    .feature-card, .feature-card:nth-child(-n+3) { grid-column: span 1; }
+    .feature-card:last-child { grid-column: span 2; }
+  }
+  @media (max-width: 560px) {
+    .feature-grid { grid-template-columns: 1fr; }
+    .feature-card:last-child { grid-column: span 1; }
+  }
 </style>
 </head>
 <body class="landing-page" data-theme="light" data-palette="amber">
 <a href="#main-content" class="skip-link">Skip to main content</a>
 <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
-<div id="hud-stars" aria-hidden="true"></div>
 
 <nav class="landing-nav" id="landingNav">
   <a href="{{ url_for('home') }}" class="brand">
@@ -764,12 +796,10 @@
     <div class="blob-parallax" data-speed="0.12"><div class="hero-blob b3"></div></div>
   </div>
   <div class="hero-orbit" aria-hidden="true">
-    <div class="orbit-parallax" data-speed="0.05"><div class="orbit-drag" data-run="legs"><div class="orbit-icon">💰</div><span class="orbit-legs"><span class="orbit-leg l"></span><span class="orbit-leg r"></span></span><span class="orbit-impact"></span></div></div>
-    <div class="orbit-parallax" data-speed="0.08"><div class="orbit-drag" data-run="legs"><div class="orbit-icon">🔥</div><span class="orbit-legs"><span class="orbit-leg l"></span><span class="orbit-leg r"></span></span><span class="orbit-impact"></span></div></div>
-    <div class="orbit-parallax" data-speed="0.06"><div class="orbit-drag" data-run="legs"><div class="orbit-icon">🍎</div><span class="orbit-legs"><span class="orbit-leg l"></span><span class="orbit-leg r"></span></span><span class="orbit-impact"></span></div></div>
-    <div class="orbit-parallax" data-speed="0.09"><div class="orbit-drag" data-run="legs"><div class="orbit-icon">🔒</div><span class="orbit-legs"><span class="orbit-leg l"></span><span class="orbit-leg r"></span></span><span class="orbit-impact"></span></div></div>
-    <div class="orbit-parallax" data-speed="0.07"><div class="orbit-drag" data-run="legs"><div class="orbit-icon">📝</div><span class="orbit-legs"><span class="orbit-leg l"></span><span class="orbit-leg r"></span></span><span class="orbit-impact"></span></div></div>
-    <div class="orbit-parallax" data-speed="0.10"><div class="orbit-drag" data-run="legs"><div class="orbit-icon">⏰</div><span class="orbit-legs"><span class="orbit-leg l"></span><span class="orbit-leg r"></span></span><span class="orbit-impact"></span></div></div>
+    <div class="orbit-parallax" data-speed="0.05"><div class="orbit-drag" data-run="legs"><div class="orbit-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18"/><circle cx="17" cy="15" r="1"/><path d="M7 6V5a2 2 0 0 1 2-2h8"/></svg></div><span class="orbit-legs"><span class="orbit-leg l"></span><span class="orbit-leg r"></span></span><span class="orbit-impact"></span></div></div>
+    <div class="orbit-parallax" data-speed="0.08"><div class="orbit-drag" data-run="legs"><div class="orbit-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></div><span class="orbit-legs"><span class="orbit-leg l"></span><span class="orbit-leg r"></span></span><span class="orbit-impact"></span></div></div>
+    <div class="orbit-parallax" data-speed="0.06"><div class="orbit-drag" data-run="legs"><div class="orbit-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06z"/><path d="M10 2c1 .5 2 2 2 5"/></svg></div><span class="orbit-legs"><span class="orbit-leg l"></span><span class="orbit-leg r"></span></span><span class="orbit-impact"></span></div></div>
+    <div class="orbit-parallax" data-speed="0.09"><div class="orbit-drag" data-run="legs"><div class="orbit-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><span class="orbit-legs"><span class="orbit-leg l"></span><span class="orbit-leg r"></span></span><span class="orbit-impact"></span></div></div>
   </div>
   <div class="hero-inner" id="heroInner">
     <span class="hero-eyebrow"><span class="dot"></span> One private dashboard for your whole life</span>
@@ -788,70 +818,6 @@
       {% endif %}
     </div>
     <p class="hero-note">No credit card. Your data stays yours.</p>
-  </div>
-</section>
-
-<section class="landing-section" id="features">
-  <h2 class="reveal heading-reveal">Everything, in one place</h2>
-  <p class="section-sub reveal">Seven small tools that together cover the whole day — swap the sticky notes, spreadsheets, and five other apps for one.</p>
-  <div class="feature-grid">
-    <div class="card feature-card">
-      <div class="f-icon">🔥</div>
-      <h3>Habits</h3>
-      <p>Track daily streaks and build routines that actually stick, with gentle nudges when you're about to break one.</p>
-    </div>
-    <div class="card feature-card">
-      <div class="f-icon">🍎</div>
-      <h3>Nutrition</h3>
-      <p>Log meals fast with real food-database lookups, and see your day's totals at a glance — no spreadsheets required.</p>
-    </div>
-    <div class="card feature-card">
-      <div class="f-icon">💰</div>
-      <h3>Budget</h3>
-      <p>Track spending, set savings goals, and know exactly where your money's going without a banking login.</p>
-    </div>
-    <div class="card feature-card">
-      <div class="f-icon">📝</div>
-      <h3>Notes</h3>
-      <p>A fast, distraction-free place to capture ideas, lists, and things you'd otherwise lose in a dozen other apps.</p>
-    </div>
-    <div class="card feature-card">
-      <div class="f-icon">✅</div>
-      <h3>To Do</h3>
-      <p>One list for everything — quick tasks and recurring reminders alike, with nudges that actually reach you when you need them.</p>
-    </div>
-    <div class="card feature-card">
-      <div class="f-icon">❤️</div>
-      <h3>Health</h3>
-      <p>Log weight and vitals over time, with your BMI and trend calculated automatically as you go.</p>
-    </div>
-    <div class="card feature-card">
-      <div class="f-icon">🔒</div>
-      <h3>Vault</h3>
-      <p>Store passwords and sensitive documents encrypted, private, and only ever accessible by you.</p>
-    </div>
-  </div>
-</section>
-
-<section class="landing-section" id="how-it-works">
-  <h2 class="reveal heading-reveal">How it works</h2>
-  <p class="section-sub reveal">Three steps, then it just runs quietly in the background.</p>
-  <div class="how-grid">
-    <div class="step-card">
-      <span class="step-num">1</span>
-      <h3>Sign up free</h3>
-      <p>No credit card, no setup wizard — just an email and a password, and you're in.</p>
-    </div>
-    <div class="step-card">
-      <span class="step-num">2</span>
-      <h3>Turn on what you need</h3>
-      <p>Pick from habits, health, budget, nutrition, notes, to-dos, and vault — use one or all seven.</p>
-    </div>
-    <div class="step-card">
-      <span class="step-num">3</span>
-      <h3>Check one dashboard</h3>
-      <p>From then on, a single glance each day replaces the five other apps you used to open.</p>
-    </div>
   </div>
 </section>
 
@@ -895,6 +861,70 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+</section>
+
+<section class="landing-section" id="features">
+  <h2 class="reveal heading-reveal">Everything, in one place</h2>
+  <p class="section-sub reveal">Seven small tools that together cover the whole day — swap the sticky notes, spreadsheets, and five other apps for one.</p>
+  <div class="feature-grid">
+    <div class="card feature-card">
+      <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></div>
+      <h3>Habits</h3>
+      <p>Track daily streaks and build routines that actually stick, with gentle nudges when you're about to break one.</p>
+    </div>
+    <div class="card feature-card">
+      <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06z"/><path d="M10 2c1 .5 2 2 2 5"/></svg></div>
+      <h3>Nutrition</h3>
+      <p>Log meals fast with real food-database lookups, and see your day's totals at a glance — no spreadsheets required.</p>
+    </div>
+    <div class="card feature-card">
+      <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18"/><circle cx="17" cy="15" r="1"/><path d="M7 6V5a2 2 0 0 1 2-2h8"/></svg></div>
+      <h3>Budget</h3>
+      <p>Track spending, set savings goals, and know exactly where your money's going without a banking login.</p>
+    </div>
+    <div class="card feature-card">
+      <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></div>
+      <h3>Notes</h3>
+      <p>A fast, distraction-free place to capture ideas, lists, and things you'd otherwise lose in a dozen other apps.</p>
+    </div>
+    <div class="card feature-card">
+      <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div>
+      <h3>To Do</h3>
+      <p>One list for everything — quick tasks and recurring reminders alike, with nudges that actually reach you when you need them.</p>
+    </div>
+    <div class="card feature-card">
+      <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></div>
+      <h3>Health</h3>
+      <p>Log weight and vitals over time, with your BMI and trend calculated automatically as you go.</p>
+    </div>
+    <div class="card feature-card">
+      <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+      <h3>Vault</h3>
+      <p>Store passwords and sensitive documents encrypted, private, and only ever accessible by you.</p>
+    </div>
+  </div>
+</section>
+
+<section class="landing-section" id="how-it-works">
+  <h2 class="reveal heading-reveal">How it works</h2>
+  <p class="section-sub reveal">Three steps, then it just runs quietly in the background.</p>
+  <div class="how-grid">
+    <div class="step-card">
+      <span class="step-num">1</span>
+      <h3>Sign up free</h3>
+      <p>No credit card, no setup wizard — just an email and a password, and you're in.</p>
+    </div>
+    <div class="step-card">
+      <span class="step-num">2</span>
+      <h3>Turn on what you need</h3>
+      <p>Pick from habits, health, budget, nutrition, notes, to-dos, and vault — use one or all seven.</p>
+    </div>
+    <div class="step-card">
+      <span class="step-num">3</span>
+      <h3>Check one dashboard</h3>
+      <p>From then on, a single glance each day replaces the five other apps you used to open.</p>
     </div>
   </div>
 </section>
