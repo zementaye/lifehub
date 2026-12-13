@@ -1412,3 +1412,17 @@ nav. Added `padding: 0` and `flex-shrink: 0` on the bars; verified the bars
 render (2px each) and the drawer opens with every section listed.
 
 Changed files: `static/style.css`, `CHAT_HISTORY.md`.
+
+**Checklist and savings-goal layout fixes** (`static/style.css` only), found by
+loading the app locally with seeded test data:
+- Completed rows on Habits, To Do and Bucket List struck through the whole
+  row (streak badge, reminder dropdown, delete icon) because `line-through`
+  sat on the `<li>`. It now applies to the title only.
+- On phones the habit reminder dropdowns squeezed the title into a sliver
+  and overlapped it in the Weekly group. Below 600px they now drop to their
+  own line under the title.
+- The "Withdraw" button on a savings goal card was clipped to "WITHDRA"
+  (global `button` overflow rule + flex shrink); it now keeps its width.
+
+Changed files: `static/style.css`, `CHAT_HISTORY.md`.
+

@@ -1230,7 +1230,10 @@ a.btn-icon:hover {
   background: var(--surface-raised);
   color: var(--ink);
 }
-.savings-actions button { padding: 6px 10px; font-size: 0.75rem; white-space: nowrap; }
+/* flex-shrink: 0 keeps the button at its natural width so the input gives
+   up the space instead — the global button rule clips overflow, which cut
+   "Withdraw" down to "WITHDRA" on narrow goal cards. */
+.savings-actions button { padding: 6px 10px; font-size: 0.75rem; white-space: nowrap; flex-shrink: 0; }
 
 hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 
@@ -1267,6 +1270,19 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 }
 .checklist.interactive li:last-child { border-bottom: none; }
 .checklist.interactive li > span:first-of-type { flex: 1; text-decoration: inherit; min-width: 0; }
+/* Done rows: strike only the title. line-through on the <li> itself also
+   ran through the streak badge, the reminder dropdown and the delete icon. */
+.checklist.interactive li.done { text-decoration: none; }
+.checklist.interactive li.done > span:first-of-type { text-decoration: line-through; }
+/* Phones: toggle + title + streak + delete stay on one line; the reminder
+   dropdowns drop to their own line under the title instead of squeezing it
+   into a sliver or overlapping it (Weekly habits have two dropdowns). */
+@media (max-width: 600px) {
+  .checklist.interactive li { flex-wrap: wrap; row-gap: 6px; }
+  .checklist.interactive li .habit-reminder-form {
+    order: 2; flex: 0 0 100%; flex-wrap: wrap; padding-left: 44px;
+  }
+}
 .checkbox-form, .delete-form, .habit-reminder-form { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .save-indicator {
   font-family: var(--font-mono);
