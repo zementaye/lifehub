@@ -1207,6 +1207,17 @@ a.btn-icon:hover {
   font-size: 0.95rem;
 }
 .meal-tile-sub { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); }
+/* Budget > Monthly card: "Where it went" breakdown */
+.month-breakdown { margin-top: 18px; }
+.month-breakdown-title {
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin: 0 0 10px;
+}
 .savings-goal-card .budget-bar-label { margin-bottom: 8px; }
 .savings-actions {
   display: flex;

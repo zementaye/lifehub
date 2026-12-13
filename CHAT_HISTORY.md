@@ -1426,3 +1426,14 @@ loading the app locally with seeded test data:
 
 Changed files: `static/style.css`, `CHAT_HISTORY.md`.
 
+**Small UI polish:** (1) Budget's Monthly card now has a "Where it went"
+breakdown — top four spending categories with share of the month's expenses,
+plus a "No category" row when needed (reuses `category_spend`, no new queries;
+hidden when the month has no expenses). (2) The mobile menu's Notifications
+item no longer sits indented from its siblings (it was a flex child with its
+own gap; now the same emoji + text shape as the others). (3) The landing page
+preview shows ETB amounts instead of `$`, matching the app's default currency.
+
+Changed files: `templates/budget.html`, `templates/base.html`,
+`templates/home.html`, `static/style.css`, `CHAT_HISTORY.md`.
+

@@ -17,6 +17,41 @@
       <div class="stat"><span class="stat-value" data-countup="{{ expense_total | round | int }}">0</span><span class="stat-label">Expenses ({{ currency }})</span></div>
       <div class="stat"><span class="stat-value {{ 'net-negative' if net < 0 else 'net-positive' }}" data-countup="{{ net | round | int }}">0</span><span class="stat-label">Net</span></div>
     </div>
+    {# "Where it went": biggest spending categories this month, as a share of
+       total expenses. Uses category_spend, which the Spend vs. Limit card
+       already computes — no extra queries. #}
+    {% set spent_cats = category_spend | selectattr('spent', 'gt', 0) | sort(attribute='spent', reverse=true) | list %}
+    {% if expense_total %}
+      {% set categorized = spent_cats | sum(attribute='spent') %}
+      {% set uncategorized = expense_total - categorized %}
+      <div class="month-breakdown">
+        <p class="month-breakdown-title">Where it went</p>
+        {% for cs in spent_cats[:4] %}
+          {% set share = (cs.spent / expense_total * 100) | round | int %}
+          <div class="budget-bar-row">
+            <div class="budget-bar-label">
+              <span>{{ cs.category.name }}</span>
+              <span>{{ cs.spent | round | int }} {{ currency }} · {{ share }}%</span>
+            </div>
+            <div class="budget-bar-track">
+              <div class="budget-bar-fill animated-fill" data-target-pct="{{ share }}"></div>
+            </div>
+          </div>
+        {% endfor %}
+        {% if uncategorized > 0.5 %}
+          {% set ushare = (uncategorized / expense_total * 100) | round | int %}
+          <div class="budget-bar-row">
+            <div class="budget-bar-label">
+              <span class="muted">No category</span>
+              <span>{{ uncategorized | round | int }} {{ currency }} · {{ ushare }}%</span>
+            </div>
+            <div class="budget-bar-track">
+              <div class="budget-bar-fill animated-fill" data-target-pct="{{ ushare }}"></div>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
   </div>
 
   <div class="card">
