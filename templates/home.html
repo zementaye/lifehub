@@ -767,6 +767,18 @@
 </style>
 </head>
 <body class="landing-page" data-theme="light" data-palette="amber">
+<script nonce="{{ csp_nonce() }}">
+  // Returning users keep the theme/palette they picked in the app; first-time
+  // visitors get the default light/amber look.
+  (function () {
+    try {
+      var t = localStorage.getItem('lifehub-theme');
+      var p = localStorage.getItem('lifehub-palette');
+      if (t === 'dark' || t === 'light') document.body.dataset.theme = t;
+      if (p) document.body.dataset.palette = p;
+    } catch (e) {}
+  })();
+</script>
 <a href="#main-content" class="skip-link">Skip to main content</a>
 <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
 

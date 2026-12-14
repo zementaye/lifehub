@@ -1450,3 +1450,6 @@ dim in dark mode (3.9:1, passes for large text but looks muted).
 
 Changed files: `templates/home.html`, `CHAT_HISTORY.md`.
 
+
+## 2026-12-14 — Landing page follows saved theme
+- Landing page now applies the theme/palette saved in localStorage (first-time visitors still get light/amber). Checked dark + 3 palettes at desktop and phone width: no contrast violations.
