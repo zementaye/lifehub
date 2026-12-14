@@ -1458,3 +1458,8 @@ Changed files: `templates/home.html`, `CHAT_HISTORY.md`.
 - Bug: the CSP blocked blob: previews, so picking a file in the Vault showed no image preview (same for Notes photo/voice previews). Added blob: to img-src and a media-src rule.
 - Passwords and Settings form inputs now fill the card width on phones.
 - No overflow or JS errors on the six pages at 1280px and 390px. Workouts table scrolls sideways on phones (delete column offscreen) — left as is.
+
+## 2026-12-14 — Workouts phone table, workout session and AI popup checks
+- Recent Workouts table now fits on phones (delete button visible, no sideways scroll).
+- AI popup welcome messages no longer start with a stray indent (template whitespace was preserved by pre-wrap).
+- Checked: logging sets and adding exercises, AI popup open/close/tab switch/error message (AI calls fail in the sandbox, so replies were not tested), desktop and phone.

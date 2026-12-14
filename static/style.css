@@ -3256,3 +3256,12 @@ button.bucket-minus:hover { color: var(--danger); border-color: var(--danger); }
   body.page-passwords .inline-form > label input,
   body.page-settings .settings-form label input { width: 100%; box-sizing: border-box; }
 }
+
+/* Phones: keep the whole Recent Workouts table (incl. the delete button)
+   inside the card instead of scrolling sideways. */
+@media (max-width: 600px) {
+  body.page-workouts_page .table th,
+  body.page-workouts_page .table td { padding-left: 6px; padding-right: 6px; }
+  body.page-workouts_page .table th { font-size: 0.62rem; letter-spacing: 0.02em; }
+  body.page-workouts_page .table td:nth-child(2) { white-space: nowrap; }
+}
