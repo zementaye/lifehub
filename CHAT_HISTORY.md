@@ -1453,3 +1453,8 @@ Changed files: `templates/home.html`, `CHAT_HISTORY.md`.
 
 ## 2026-12-14 — Landing page follows saved theme
 - Landing page now applies the theme/palette saved in localStorage (first-time visitors still get light/amber). Checked dark + 3 palettes at desktop and phone width: no contrast violations.
+
+## 2026-12-14 — Review of Workouts, Vault, Passwords, Calendar, Profile, Settings
+- Bug: the CSP blocked blob: previews, so picking a file in the Vault showed no image preview (same for Notes photo/voice previews). Added blob: to img-src and a media-src rule.
+- Passwords and Settings form inputs now fill the card width on phones.
+- No overflow or JS errors on the six pages at 1280px and 390px. Workouts table scrolls sideways on phones (delete column offscreen) — left as is.

@@ -907,7 +907,9 @@ def no_cache_static(resp):
 # still blocked.
 _B2_HOST = urllib.parse.urlparse(config.R2_ENDPOINT_URL).netloc if config.R2_ENDPOINT_URL else ""
 
-_IMG_SRC = "img-src 'self' data:" + (f" https://{_B2_HOST}" if _B2_HOST else "")
+# blob: lets the upload forms preview a just-picked file (URL.createObjectURL)
+# in the vault and notes pages; it only covers files already in the browser.
+_IMG_SRC = "img-src 'self' data: blob:" + (f" https://{_B2_HOST}" if _B2_HOST else "")
 
 
 def _build_csp(nonce: str) -> str:
@@ -928,6 +930,7 @@ def _build_csp(nonce: str) -> str:
         "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'",
         "font-src 'self' https://fonts.gstatic.com",
         _IMG_SRC,
+        "media-src 'self' blob:",   # notes voice-note preview plays a local blob
         "connect-src 'self'",   # all fetch()/sendBeacon calls in app.js are same-origin
         "frame-ancestors 'none'",  # modern equivalent of X-Frame-Options: DENY
         "base-uri 'self'",

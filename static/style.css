@@ -3246,3 +3246,13 @@ button.bucket-minus {
   border: 1px solid var(--border);
 }
 button.bucket-minus:hover { color: var(--danger); border-color: var(--danger); }
+
+/* Phones: Passwords and Settings forms stack their fields full-width instead
+   of leaving each input narrower than its card. */
+@media (max-width: 600px) {
+  body.page-passwords .inline-form > label,
+  body.page-settings .settings-form .settings-fields { flex: 1 1 100%; }
+  body.page-settings .settings-form label { flex: 1 1 100%; }
+  body.page-passwords .inline-form > label input,
+  body.page-settings .settings-form label input { width: 100%; box-sizing: border-box; }
+}
