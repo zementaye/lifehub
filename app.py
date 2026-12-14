@@ -1,3 +1,4 @@
+import hmac
 import logging
 import os
 import re
@@ -233,7 +234,7 @@ def handle_unexpected_error(e):
 # Public routes: no session required. Everything else demands a logged-in
 # user, since the app is now open for anyone to sign up and use — there's
 # no longer a shared APP_ACCESS_TOKEN gate in front of it.
-_PUBLIC_ENDPOINTS = {"home", "healthz", "login", "login_2fa", "register", "forgot_password", "reset_password", "verify_email", "static"}
+_PUBLIC_ENDPOINTS = {"home", "healthz", "login", "login_2fa", "register", "forgot_password", "reset_password", "verify_email", "static", "cron_tick"}
 
 
 @app.before_request
@@ -4652,6 +4653,28 @@ def admin_audit_log_export():
     resp.headers["Content-Type"] = "text/csv"
     resp.headers["Content-Disposition"] = f"attachment; filename=lifehub_audit_log_{date.today().isoformat()}.csv"
     return resp
+
+
+# ── Scheduled jobs over HTTP ─────────────────────────────────────────────
+# Vercel functions are short-lived, so the APScheduler thread never runs
+# there. This endpoint runs the same tick on demand, called by Vercel Cron
+# (daily on the free plan) and/or an external pinger every ~15 minutes.
+# Every job is deduplicated per day in the database, so extra or overlapping
+# calls (including from a Render scheduler on the same database) are safe.
+
+@app.route("/api/cron/tick", methods=["GET"])
+def cron_tick():
+    secret = config.CRON_SECRET
+    if not secret:
+        return jsonify(ok=False, error="cron disabled"), 503
+    header = request.headers.get("Authorization", "")
+    expected = f"Bearer {secret}"
+    if not hmac.compare_digest(header.encode(), expected.encode()):
+        return jsonify(ok=False, error="unauthorized"), 401
+    scheduler.tick(catch_up=True)
+    if datetime.now(timezone.utc).hour == 3:
+        scheduler.prune_audit_log()
+    return jsonify(ok=True)
 
 
 if __name__ == "__main__":

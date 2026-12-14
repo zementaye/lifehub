@@ -430,16 +430,24 @@ def send_evening_digest(user_id: int) -> None:
     telegram_notify.send(user_id, "\n\n".join(parts))
 
 
-def tick_for_user(user_id: int) -> None:
+def tick_for_user(user_id: int, catch_up: bool = False) -> None:
     """Runs every 15 minutes for each registered user. Fires reminder-check /
     evening-digest jobs exactly once on the day they're due, at whatever
     hour is currently configured for THAT user — so changing the hour in
     Settings takes effect without a restart, and different users in
-    different timezones each get notified at their own local time."""
+    different timezones each get notified at their own local time.
+
+    catch_up=True is for hosts that can only call this occasionally (a daily
+    Vercel cron, a flaky pinger): instead of requiring the clock to be in the
+    exact configured hour, a job fires on the first call at or after that
+    hour. The last_*_run settings still guarantee once per day."""
     today = today_local(user_id)
     now_hour = datetime.now(get_tz(user_id)).hour
 
-    if now_hour == get_reminder_hour(user_id) and db.get_setting(user_id, "last_reminder_run") != today.isoformat():
+    def hour_reached(configured: int) -> bool:
+        return now_hour >= configured if catch_up else now_hour == configured
+
+    if hour_reached(get_reminder_hour(user_id)) and db.get_setting(user_id, "last_reminder_run") != today.isoformat():
         try:
             check_reminders(user_id)
             check_recurring_transactions(user_id)
@@ -447,7 +455,7 @@ def tick_for_user(user_id: int) -> None:
         finally:
             db.set_setting(user_id, "last_reminder_run", today.isoformat())
 
-    if now_hour == get_nudge_hour(user_id) and db.get_setting(user_id, "last_habit_run") != today.isoformat():
+    if hour_reached(get_nudge_hour(user_id)) and db.get_setting(user_id, "last_habit_run") != today.isoformat():
         try:
             send_evening_digest(user_id)
         finally:
@@ -458,11 +466,11 @@ def tick_for_user(user_id: int) -> None:
     check_individual_habit_reminders(user_id)
 
 
-def tick() -> None:
+def tick(catch_up: bool = False) -> None:
     """Runs every 15 minutes, once per registered user."""
     for user_id in get_all_user_ids():
         try:
-            tick_for_user(user_id)
+            tick_for_user(user_id, catch_up=catch_up)
         except Exception:
             logger.exception("tick_for_user failed for user_id=%s", user_id)
 

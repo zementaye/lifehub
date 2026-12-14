@@ -1463,3 +1463,6 @@ Changed files: `templates/home.html`, `CHAT_HISTORY.md`.
 - Recent Workouts table now fits on phones (delete button visible, no sideways scroll).
 - AI popup welcome messages no longer start with a stray indent (template whitespace was preserved by pre-wrap).
 - Checked: logging sets and adding exercises, AI popup open/close/tab switch/error message (AI calls fail in the sandbox, so replies were not tested), desktop and phone.
+
+## 2026-12-14 — Reminder job on Vercel
+- Added GET /api/cron/tick (Bearer CRON_SECRET) that runs the scheduler tick in catch-up mode, so a once-a-day call still fires reminders/digest after their configured hour. vercel.json schedules it daily at 05:00 UTC (08:00 Addis). Per-habit hourly reminders need a ~15-min external pinger (Vercel free cron is daily only). Jobs dedupe per day in the DB, so Render can keep running alongside.
