@@ -1,0 +1,22 @@
+{% extends "_auth_base.html" %}
+{% block title %}Confirm your email | LifeHub{% endblock %}
+{% block lit %}0{% endblock %}
+{% block say %}One code, then you're in{% endblock %}
+{% block heading %}<span id="code-title">Check your email</span>{% endblock %}
+{% block intro %}<p class="muted" id="code-intro">{% if live %}We sent a 6-digit code to <strong>{{ email }}</strong>. It works for 30 minutes.{% else %}Your last code has run out. Send a new one to <strong>{{ email }}</strong>.{% endif %}</p>{% endblock %}
+{% block form %}
+<form method="post" class="auth-form code-form" id="code-form" data-own {{ 'hidden' if not live }}>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {# One real field, so pasting, autofill and screen readers work. The six boxes only show what's in it. #}
+  <label class="code-field"><span class="sr-only">6-digit code</span>
+    <input type="text" name="code" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required autofocus aria-describedby="code-said">
+    <span class="code-boxes" aria-hidden="true">{% for i in range(6) %}<i style="--i:{{ i }}"></i>{% endfor %}</span>
+    <svg class="code-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" pathLength="1"/></svg>
+  </label>
+  <p class="code-said" id="code-said" role="alert"></p>
+  <noscript><button type="submit">Confirm</button></noscript>
+</form>
+<form method="post" action="{{ url_for('resend_verification') }}" id="code-again"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="{{ 'secondary' if live }}">Send a new code</button></form>
+{% endblock %}
+{% block links %}<span>Nothing there? Look in spam, or <a href="{{ after }}">do this later</a>.</span>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='code.js') }}?v={{ asset_version }}"></script>{% endblock %}

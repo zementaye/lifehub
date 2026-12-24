@@ -30,7 +30,7 @@
 <nav class="top" id="top" aria-label="Main">
   <a href="{{ url_for('home') }}" class="brand">{% include "_brand_mark.html" %}LifeHub</a>
   <div>
-    <a class="wide" href="#tools">Tools</a><a class="wide" href="#faq">Questions</a>
+    <a class="wide" href="#tools">Tools</a><a class="wide" href="#ethiopia">Made for Ethiopia</a><a class="wide" href="#faq">Questions</a>
     {% if g.user_id %}<a class="btn" href="{{ url_for('dashboard') }}">Open LifeHub</a>
     {% else %}<a href="{{ url_for('login') }}">Log in</a><a class="btn" href="{{ url_for('register') }}">Create account</a>{% endif %}
   </div>
@@ -42,7 +42,7 @@
    stands on its own picture. #}
 <section class="day" id="day">
   <div class="stage">
-    <canvas aria-hidden="true"></canvas><i class="shade l"></i><i class="shade r"></i><i class="shade b"></i>
+    <canvas aria-hidden="true" data-models="{{ url_for('static', filename='animals.bin') }}?v={{ asset_version }}"></canvas><i class="shade l"></i><i class="shade r"></i><i class="shade b"></i>
     <div class="beat hello on">
       <h1>One look, and you know your day</h1>
       <p class="lead">Habits, money, meals, to-dos and important papers in one private place. Each thing you finish lights the next stretch of road.</p>
@@ -97,17 +97,49 @@
 <section class="tools" id="tools">
   <h2 class="sr-only">What it looks after</h2>
   <div class="names" role="tablist" aria-label="Tools" aria-orientation="vertical">
-    {% for t in ['Habits', 'Budget', 'To do', 'Nutrition', 'Health', 'Notes', 'ID vault', 'Passwords'] %}<button type="button" role="tab" id="t{{ loop.index }}" aria-controls="p{{ loop.index }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ 0 if loop.first else -1 }}">{{ t }}</button>{% endfor %}
+    {% for t in ['Habits', 'Budget', 'To do', 'Nutrition', 'Health', 'Notes', 'ID vault', 'Passwords', 'Focus', 'Sleep and water', 'Journal'] %}<button type="button" role="tab" id="t{{ loop.index }}" aria-controls="p{{ loop.index }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ 0 if loop.first else -1 }}">{{ t }}</button>{% endfor %}
   </div>
   <div class="views">
-    <div role="tabpanel" id="p1" aria-labelledby="t1" class="on"><div class="art a-habits">{% for i in range(56) %}<i {% if i in (4, 11, 19, 20, 33, 47) %}class="no"{% endif %} style="--i:{{ i }}"></i>{% endfor %}</div><p>Tick them off, see your last two weeks, and fill in the day you forgot.</p></div>
-    <div role="tabpanel" id="p2" aria-labelledby="t2"><div class="art a-budget">{% for n, w in [('Rent', 76), ('Transport', 22), ('Food', 34), ('Going out', 12)] %}<p><span>{{ n }}</span><i style="--w:{{ w }}%;--i:{{ loop.index }}"></i></p>{% endfor %}</div><p>What you can spend per day until the month ends, with rent and other bills already set aside.</p></div>
-    <div role="tabpanel" id="p3" aria-labelledby="t3"><div class="art a-todo">{% for n in ['Return library books', 'Pay internet bill', 'Call Hana'] %}<p style="--i:{{ loop.index }}"><i>{{ icon('check') }}</i>{{ n }}</p>{% endfor %}</div><p>With a date or without. Dated ones can reach you on Telegram.</p></div>
-    <div role="tabpanel" id="p4" aria-labelledby="t4"><div class="art a-food"><svg viewBox="0 0 200 200" aria-hidden="true">{% for r, v in [(88, 0.72), (68, 0.55), (48, 0.84)] %}<circle class="bg" cx="100" cy="100" r="{{ r }}"/><circle class="arc c{{ loop.index }}" cx="100" cy="100" r="{{ r }}" pathLength="1" style="--v:{{ v }};--i:{{ loop.index }}"/>{% endfor %}</svg><b class="big">1,640<small>kcal</small></b></div><p>Look up a food, or save your own, and see the day add up.</p></div>
-    <div role="tabpanel" id="p5" aria-labelledby="t5"><div class="art a-health">{% for h in [35, 60, 0, 80, 45, 100, 20] %}<i style="--h:{{ h }}%;--i:{{ loop.index }}"></i>{% endfor %}</div><p>Your weight over time, and every gym set with your personal records marked.</p></div>
-    <div role="tabpanel" id="p6" aria-labelledby="t6"><div class="art a-notes"><div>{% for h in [20, 45, 80, 35, 60, 95, 50, 30, 75, 100, 55, 25, 65, 85, 40, 70, 30, 50, 20] %}<i style="--h:{{ h }}%;--i:{{ loop.index }}"></i>{% endfor %}</div><p>Gate code is 44, ask for Abebe</p></div><p>Words, photos and voice clips. Put a date on one and it joins your calendar.</p></div>
-    <div role="tabpanel" id="p7" aria-labelledby="t7"><div class="art a-vault"><div class="idc"><span class="face"></span><span class="rows"><i></i><i></i><i></i><i></i></span></div><b>Expires in 30 days</b></div><p>Your licence and ID, blurred until you tap, with a reminder a month before they expire.</p></div>
-    <div role="tabpanel" id="p8" aria-labelledby="t8"><div class="art a-pass" aria-hidden="true">{% for c in 'q7R!mZ2w&Lx9' %}<i style="--i:{{ loop.index }}"><b>{{ c }}</b></i>{% endfor %}</div><p>Encrypted, with a generator for strong new ones.</p></div>
+    <div role="tabpanel" id="p1" aria-labelledby="t1" class="on"><div class="frame"><div class="art a-habits">{% for i in range(56) %}<i {% if i in (4, 11, 19, 20, 33, 47) %}class="no"{% endif %} style="--i:{{ i }}"></i>{% endfor %}</div></div><p>Tick them off, see your last two weeks, and fill in the day you forgot.</p></div>
+    <div role="tabpanel" id="p2" aria-labelledby="t2"><div class="frame"><div class="art a-budget">{% for n, w in [('Rent', 76), ('Transport', 22), ('Food', 34), ('Going out', 12)] %}<p><span>{{ n }}</span><i style="--w:{{ w }}%;--i:{{ loop.index }}"></i></p>{% endfor %}</div></div><p>What you can spend per day until the month ends, with rent and other bills already set aside.</p></div>
+    <div role="tabpanel" id="p3" aria-labelledby="t3"><div class="frame"><div class="art a-todo">{% for n in ['Return library books', 'Pay internet bill', 'Call Hana'] %}<p style="--i:{{ loop.index }}"><i>{{ icon('check') }}</i>{{ n }}</p>{% endfor %}</div></div><p>With a date or without. Dated ones can reach you on Telegram.</p></div>
+    <div role="tabpanel" id="p4" aria-labelledby="t4"><div class="frame"><div class="art a-food"><svg viewBox="0 0 200 200" aria-hidden="true">{% for r, v in [(88, 0.72), (68, 0.55), (48, 0.84)] %}<circle class="bg" cx="100" cy="100" r="{{ r }}"/><circle class="arc c{{ loop.index }}" cx="100" cy="100" r="{{ r }}" pathLength="1" style="--v:{{ v }};--i:{{ loop.index }}"/>{% endfor %}</svg><b class="big">1,640<small>kcal</small></b></div></div><p>Look up a food, or save your own, and see the day add up.</p></div>
+    <div role="tabpanel" id="p5" aria-labelledby="t5"><div class="frame"><div class="art a-health">{% for h in [35, 60, 0, 80, 45, 100, 20] %}<i style="--h:{{ h }}%;--i:{{ loop.index }}"></i>{% endfor %}</div></div><p>Your weight over time, and every gym set with your personal records marked.</p></div>
+    <div role="tabpanel" id="p6" aria-labelledby="t6"><div class="frame"><div class="art a-notes"><div>{% for h in [20, 45, 80, 35, 60, 95, 50, 30, 75, 100, 55, 25, 65, 85, 40, 70, 30, 50, 20] %}<i style="--h:{{ h }}%;--i:{{ loop.index }}"></i>{% endfor %}</div><p>Gate code is 44, ask for Abebe</p></div></div><p>Words, photos and voice clips. Put a date on one and it joins your calendar.</p></div>
+    <div role="tabpanel" id="p7" aria-labelledby="t7"><div class="frame"><div class="art a-vault"><div class="idc"><span class="face"></span><span class="rows"><i></i><i></i><i></i><i></i></span></div><b>Expires in 30 days</b></div></div><p>Your licence and ID, blurred until you tap, with a reminder a month before they expire.</p></div>
+    <div role="tabpanel" id="p8" aria-labelledby="t8"><div class="frame"><div class="art a-pass" aria-hidden="true">{% for c in 'q7R!mZ2w&Lx9' %}<i style="--i:{{ loop.index }}"><b>{{ c }}</b></i>{% endfor %}</div></div><p>Encrypted, with a generator for strong new ones.</p></div>
+    <div role="tabpanel" id="p9" aria-labelledby="t9"><div class="frame"><div class="art a-focus"><b class="big">24:59</b><i></i><span>Compiler exam</span></div></div><p>One thing, one clock. It keeps counting when you leave the page, and adds up your week.</p></div>
+    <div role="tabpanel" id="p10" aria-labelledby="t10"><div class="frame"><div class="art a-rest"><i class="tide"></i><b class="big">1.5<small>of 2 litres</small></b></div></div><p>A tap for each glass, and your nights drawn from when you lay down to when you got up.</p></div>
+    <div role="tabpanel" id="p11" aria-labelledby="t11"><div class="frame"><div class="art a-journal">{% for m in [4, 3, 5, 4, 2, 3, 4, 5, 5, 3, 4, 5] %}<i class="m{{ m }}" style="--i:{{ loop.index }}"></i>{% endfor %}</div></div><p>How the day was, in one tap, and a line or two if you feel like it.</p></div>
+  </div>
+</section>
+
+{# Seven days as one ridge. An ibex walks it as you scroll. #}
+{% set week = [('Mon', 3), ('Tue', 4), ('Wed', 3), ('Thu', 5), ('Fri', 4), ('Sat', 5), ('Sun', 6)] %}
+<section class="climb" id="climb">
+  <div class="climb-in">
+    <div class="climb-top">
+      <h2>See how far the week took you</h2>
+      <dl><div><dt>Habits done</dt><dd><span id="cl-h">30</span> of 42</dd></div><div><dt>Spent</dt><dd><span id="cl-m">8,450</span> ETB</dd></div><div><dt>Average sleep</dt><dd>7 h 25 min</dd></div></dl>
+    </div>
+    <div class="ridge-big" id="ridge" data-days="{{ week | map(attribute=1) | join(',') }}">
+      <svg class="hill" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><path class="back" d="M0 400V250C90 250 120 170 230 190S400 290 500 240 680 120 780 180 930 230 1000 200V400Z"/><path class="front" d="M0 400V290C36 290 36 205 71 205C143 205 143 160 214 160C286 160 286 205 357 205C429 205 429 115 500 115C571 115 571 160 643 160C714 160 714 115 786 115C857 115 857 70 929 70C964 70 964 110 1000 110V400Z"/></svg>
+      {% for d, n in week %}<span class="peak" style="left:{{ ((loop.index0 + 0.5) / 7 * 100) | round(2) }}%;top:{{ (85 - n * 11.25) | round(2) }}%"><b>{{ n }}</b>{{ d }}</span>{% endfor %}
+      <svg class="ibex" id="ibex" viewBox="0 0 100 100" aria-hidden="true"><use href="{{ url_for('static', filename='animals.svg') }}?v={{ asset_version }}#ibex0"/></svg>
+    </div>
+  </div>
+</section>
+
+<section class="home-ground" id="ethiopia">
+  <svg class="bird" id="bird" viewBox="0 0 100 100" aria-hidden="true"><use href="{{ url_for('static', filename='animals.svg') }}?v={{ asset_version }}#vulture"/></svg>
+  <h2>At home in Ethiopia</h2>
+  <div class="grounds">
+    <div class="ground g1"><svg class="beast gelada" viewBox="0 0 100 100" aria-hidden="true"><use href="{{ url_for('static', filename='animals.svg') }}?v={{ asset_version }}#gelada"/></svg>
+      <div class="slab"><p class="big">{{ eth.month_name }} {{ eth.day }}</p><p class="when">{{ eth.year }}, which is {{ day.day }} {{ day.strftime('%B %Y') }}</p><p>Both calendars, side by side, on Today and in your week.</p></div></div>
+    <div class="ground g2"><svg class="beast wolf" id="wolf" viewBox="0 0 100 100" aria-hidden="true"><use href="{{ url_for('static', filename='animals.svg') }}?v={{ asset_version }}#wolf0"/></svg>
+      <div class="slab"><ul>{% for n, k in plates %}<li>{{ n }}<b>{{ k }} kcal</b></li>{% endfor %}</ul><p>The food list knows what's on the plate, a serving at a time.</p></div></div>
+    <div class="ground g3">
+      <div class="slab"><p class="bubble"><b>LifeHub</b>Pay internet bill is due today</p><p class="bubble">Hana's birthday is in 5 days</p><p>Reminders come to you on Telegram, where you already are.</p></div></div>
   </div>
 </section>
 

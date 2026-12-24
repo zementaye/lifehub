@@ -13,7 +13,7 @@
   <div>
     {% if user.email_verified_at %}<p>{{ user.email }} is confirmed.</p>
     {% else %}<p>{{ user.email }} isn't confirmed yet.</p>
-    <form method="post" action="{{ url_for('resend_verification') }}"><button type="submit" class="secondary">Send the link again</button></form>{% endif %}
+    <form method="post" action="{{ url_for('resend_verification') }}"><button type="submit" class="secondary">Send a new code</button></form>{% endif %}
   </div>
 </section>
 

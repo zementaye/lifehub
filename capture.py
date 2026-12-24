@@ -27,7 +27,7 @@ MAX_LEN = 300
 _TABLE = {
     "reminder": "reminders", "todo": "todos", "expense": "transactions", "income": "transactions",
     "note": "notes", "habit": "habits", "weight": "weight_entries", "food": "food_log",
-}
+          "focus": "focus_sessions", "water": "water_log", "sleep": "sleep_log"}
 
 _MONTHS = {m: i for i, names in enumerate([
     ("jan", "january"), ("feb", "february"), ("mar", "march"), ("apr", "april"), ("may",),

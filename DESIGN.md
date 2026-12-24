@@ -10,6 +10,15 @@ far as you've got, under the light of the current hour. It pauses off screen,
 lowers its own resolution on slow machines, holds still for reduced motion, and
 falls back to a row of dots without WebGL2.
 
+**Animals.** Geladas, a walia ibex, Ethiopian wolves and bearded vultures live in
+the scene. On flat pages they are plain silhouettes from `static/animals.svg`
+(`ibex0` to `ibex7` and `wolf0` to `wolf7` are walking steps). Never decoration
+on a working page: they belong to the landing page, Today's header and sign-in.
+
+**Speed.** Edges are smoothed in the last pass (FXAA), not with multisampling,
+which cost two thirds of every frame. Land shading and shadows are baked once.
+`STEPS` in `road.js` lists what is given up on slow machines, in order.
+
 **Movement has direction.** On the landing page scrolling moves one day from dawn
 to night while the camera slides across, rises straight up into a map, falls
 diagonally to the cliffs and backs away; words arrive and leave the same way
@@ -65,5 +74,8 @@ saved there can be undone.
 - `nutrition_api.py`, `exercises.py`: food and exercise search over `reference/`.
 - `static/road.js`, `scenes.js`, `landing.js`: the 3D road and where it goes.
 - `static/log.js`: Add sheet, food picker, workout helpers.
+- `daybook.py`, `static/day.js`: focus timer, sleep, water, journal. The timer is a
+  start time in the browser, so it survives closing the page.
+- `static/code.js`: the six-box email code.
 - `insights.py`: read-only calculations (money left, week review, habit
   history, Ethiopian dates, search).

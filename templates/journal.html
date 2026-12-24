@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import delete_btn with context %}
+{% block title %}Journal | LifeHub{% endblock %}
+{% block meta_description %}One entry a day: how it went and what you want to keep.{% endblock %}
+{% block content %}
+{% set e = j.entry %}{% set is_today = j.day == j.today %}
+<div class="page-head">
+  <div><h1>{{ 'Today' if is_today else j.day.strftime('%A') }}</h1><p>{{ j.day.day }} {{ j.day.strftime('%B %Y') }}</p></div>
+  <div class="page-actions pager">
+    <a class="btn secondary" href="{{ url_for('journal', day=j.prev) }}">{{ icon('chevron-left') }}Day before</a>
+    {% if j.next %}<a class="btn secondary" href="{{ url_for('journal', day=j.next) }}">Next day{{ icon('chevron-right') }}</a>{% endif %}
+  </div>
+</div>
+
+<section class="card tone-sun">
+  <form method="post" action="{{ url_for('journal') }}" class="entry-form">
+    <input type="hidden" name="date" value="{{ j.day }}">
+    <fieldset class="moods"><legend>How {{ 'is today' if is_today else 'was it' }}?</legend>
+      {% for n, (ic, label) in moods.items() %}<label><input type="radio" name="mood" value="{{ n }}" {{ 'checked' if e and e.mood == n }}><span>{{ icon(ic) }}{{ label }}</span></label>{% endfor %}
+    </fieldset>
+    <label class="entry-text"><span class="sr-only">Your entry</span><textarea name="body" rows="7" maxlength="10000" placeholder="What happened, who you saw, what you'd like to remember">{{ e.body if e else '' }}</textarea></label>
+    <div class="entry-end"><button type="submit" class="go">Save entry</button></div>
+  </form>
+</section>
+
+{% if j.any_mood %}
+<section class="card" aria-labelledby="m-h">
+  <h2 id="m-h">Your last 30 days</h2>
+  <div class="mood-strip">{% for d in j.strip %}<a href="{{ url_for('journal', day=d.date) }}" class="{{ 'm' ~ d.mood if d.mood }}" title="{{ d.date | nicedate }}{% if d.mood %}, {{ moods[d.mood][1] | lower }}{% endif %}" aria-label="{{ d.date | nicedate }}{% if d.mood %}, {{ moods[d.mood][1] | lower }}{% else %}, nothing yet{% endif %}"><i></i></a>{% endfor %}</div>
+  <p class="muted">Taller is a better day. Tap one to open it.</p>
+</section>
+{% endif %}
+
+{% if j.back and is_today %}
+<div class="grid">{% for b in j.back %}<section class="card tone-leaf"><div class="card-head"><h2>{{ b.label }}</h2><a href="{{ url_for('journal', day=b.date) }}">Open</a></div><p class="entry-body">{{ b.body | truncate(280) }}</p></section>{% endfor %}</div>
+{% endif %}
+
+{% if j.rows %}
+<section class="card">
+  <h2>Earlier</h2>
+  <ul class="entries">{% for r in j.rows %}<li>
+    <a href="{{ url_for('journal', day=r.date) }}">{{ r.date | nicedate }}</a>
+    <div>{% if r.mood %}<span class="tag">{{ icon(moods[r.mood][0], 's') }}{{ moods[r.mood][1] }}</span>{% endif %}{% if r.body %}<p class="entry-body">{{ r.body | truncate(420) }}</p>{% endif %}</div>
+    {{ delete_btn(url_for('delete_daybook', what='journal', row_id=r.id), 'Delete the entry for ' ~ (r.date | nicedate) ~ '?', 'Delete entry') }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

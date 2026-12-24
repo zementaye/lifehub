@@ -16,6 +16,7 @@ All values are per 100 g.
 """
 import difflib
 import gzip
+import logging
 import re
 import time
 from functools import lru_cache
@@ -25,11 +26,17 @@ import requests
 import common_foods
 import config
 
+logger = logging.getLogger(__name__)
+
 _KEYS = ("calories", "protein_g", "carbs_g", "fat_g", "fiber_g")
 _SAME = {"maize": "corn", "aubergine": "eggplant", "courgette": "zucchini", "prawn": "shrimp", "yoghurt": "yogurt",
          "chilli": "chili", "crisps": "chips", "porridge": "oatmeal", "sambusa": "samosa", "bunna": "coffee", "buna": "coffee",
          "shai": "tea", "shay": "tea", "dabo": "bread", "asa": "fish", "mince": "ground", "minced": "ground", "soda": "soda",
-         "coke": "cola", "capsicum": "pepper", "coriander": "cilantro", "groundnut": "peanut", "groundnuts": "peanut", "burger": "hamburger"}
+         "coke": "cola", "capsicum": "pepper", "coriander": "cilantro", "groundnut": "peanut", "groundnuts": "peanut", "burger": "hamburger", "veggie": "vegetable", "veggies": "vegetable", "veg": "vegetable", "vege": "vegetable",
+         "spag": "spaghetti", "tuna fish": "tuna", "omelet": "omelette", "fries": "fry", "chai": "tea", "mac": "macaroni", "yog": "yogurt"}
+# Words that join foods or say nothing about them
+_JOIN = r"\b(?:with|and|plus|w|n)\b|[&+,/]"
+_SKIP = {"with", "and", "of", "the", "a", "an", "some", "in", "on", "my", "plus", "for", "w", "n", "no", "or", "to"}
 # Entries that are rarely what someone means, unless they typed the word.
 _ODD = {"babyfood": 30, "infant": 30, "formula": 12, "fast": 6, "restaurant": 6, "ns": 6, "nfs": -3, "frozen": 5, "canned": 5,
         "dehydrated": 8, "powder": 7, "dry": 5, "imitation": 8, "salt": 3, "alaska": 14, "navajo": 14, "hopi": 14, "usda": 6,
@@ -77,7 +84,7 @@ def _food(name, v, source, portions=(), brand="", fdc_id=None):
 # except injera and shiro, which are typical home servings).
 _SERVING = {
     "Banana": ("1 medium", 118), "Apple": ("1 medium", 182), "Orange": ("1 medium", 131), "Mango": ("1 cup, pieces", 165),
-    "Avocado": ("Half", 100), "Egg, whole, raw": ("1 large", 50), "Egg, boiled": ("1 large", 50), "Potato, boiled": ("1 medium", 136), "Pasta or spaghetti, cooked": ("1 cup", 140), "White rice, cooked": ("1 cup", 158), "Brown rice, cooked": ("1 cup", 195),
+    "Avocado": ("Half", 100), "Egg, whole, raw": ("1 large", 50), "Egg, boiled": ("1 large", 50), "Potato, boiled": ("1 medium", 136), "Pasta or spaghetti, cooked": ("1 cup", 140), "White rice, cooked": ("1 cup", 158), "Vegetable rice (rice with vegetables)": ("1 cup", 165), "Vegetables, mixed, cooked": ("Half a cup", 91), "Brown rice, cooked": ("1 cup", 195),
     "Injera (teff flatbread)": ("Half a large one, about", 150), "Bread, white": ("1 slice", 25), "Bread, whole wheat": ("1 slice", 28),
     "Milk, whole": ("1 cup", 244), "Milk, skim": ("1 cup", 245), "Butter": ("1 tbsp", 14), "Olive oil": ("1 tbsp", 13.5),
     "Peanut butter": ("1 tbsp", 16), "Almonds": ("A handful", 28), "Lentils, cooked": ("1 cup", 198), "Chickpeas, cooked": ("1 cup", 164),
@@ -160,11 +167,25 @@ def _fix_typos(q, vocab):
 
 
 def search_foods(query, page_size=20):
-    q = _words(query)[:6]
-    if not q or len(query.strip()) < 2:
+    if len(query.strip()) < 2:
+        return []
+    q = [w for w in _words(query) if w not in _SKIP][:6] or _words(query)[:6]
+    if not q:
         return []
     rows, _, vocab = _db()
     found = _search(q, rows, page_size)
+    # "eggs and bread", "rice with veggies": also each food on its own, so a
+    # plate that isn't in the list can be logged in two taps.
+    parts = [p for p in ([w for w in _words(x) if w not in _SKIP] for x in re.split(_JOIN, query.lower())) if p]
+    if len(parts) > 1:
+        whole = found[:max(4, page_size - 3 * len(parts))]
+        seen = {f["name"] for f in whole}
+        for p in parts[:4]:
+            got = _search(p, rows, 6) or _search(_fix_typos(p, vocab), rows, 6)
+            whole += [f for f in got if f["name"] not in seen][:3]
+            seen |= {f["name"] for f in whole}
+        if whole:
+            return whole
     if not found:
         fixed = _fix_typos(q, vocab)
         if fixed != q:
@@ -188,7 +209,8 @@ def _search(q, rows, page_size):
     scored = []
     for r in rows:
         s = _match(q, r["words"])
-        if s is None:
+        # The same dish is listed three times over for how much fat went in
+        if s is None or (r["name"].endswith((", no added fat", ", fat added")) and "fat" not in asked):
             continue
         s -= len(r["words"]) * .9 + sum(p for w, p in _ODD.items() if w in r["words"] and w not in asked)
         scored.append((-(s + (3 if r["dish"] else 0)), len(r["name"]), r))
@@ -214,6 +236,8 @@ def best_match(phrase):
 # ── Packaged products ────────────────────────────────────────────────────
 
 _OFF = "https://world.openfoodfacts.org"
+# Name search has its own service. The old /cgi/search.pl fails at random.
+_OFF_SEARCH = "https://search.openfoodfacts.org/search"
 _FIELDS = "code,product_name,product_name_en,brands,nutriments,serving_quantity,serving_size"
 _HEADERS = {"User-Agent": f"LifeHub/2.0 ({config.FOOD_API_CONTACT})"}
 _cache = {}
@@ -229,9 +253,10 @@ def _get(path, params):
     if hit and time.time() - hit[0] < 86400:
         return hit[1]
     try:
-        resp = requests.get(_OFF + path, params=params, headers=_HEADERS, timeout=8)
+        resp = requests.get(path if path.startswith("http") else _OFF + path, params=params, headers=_HEADERS, timeout=8)
         data = {} if resp.status_code == 404 else (resp.raise_for_status() or resp.json())
     except (requests.RequestException, ValueError) as exc:
+        logger.warning("Open Food Facts: %s", exc)
         raise FoodServiceDown from exc
     if len(_cache) > 500:
         _cache.clear()
@@ -271,8 +296,9 @@ def lookup_barcode(code):
 
 
 def search_products(query, page_size=20):
-    if len(query.strip()) < 2:
+    # The search service reads its query as Lucene syntax: letters and digits only
+    q = " ".join(w for w in re.findall(r"[^\W_]+", query.lower()[:80]) if w not in _SKIP)
+    if len(q) < 2:
         return []
-    data = _get("/cgi/search.pl", {"search_terms": query.strip()[:80], "search_simple": 1, "action": "process", "json": 1,
-                                   "page_size": page_size, "fields": _FIELDS})
-    return [f for f in map(_product, data.get("products") or []) if f]
+    data = _get(_OFF_SEARCH, {"q": q, "langs": "en", "page_size": page_size, "fields": _FIELDS})
+    return [f for f in map(_product, data.get("hits") or []) if f]

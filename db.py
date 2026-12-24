@@ -373,6 +373,43 @@ CREATE TABLE IF NOT EXISTS admin_audit_log (
     details TEXT,                 -- optional free-text context (e.g. a suspend reason)
     created_at REAL NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS focus_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    date TEXT NOT NULL,
+    subject TEXT NOT NULL DEFAULT '',
+    minutes INTEGER NOT NULL,
+    created_at REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sleep_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    date TEXT NOT NULL,           -- the morning the night ended on
+    bed TEXT NOT NULL,            -- 'HH:MM'
+    wake TEXT NOT NULL,
+    minutes INTEGER NOT NULL,
+    created_at REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS water_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    date TEXT NOT NULL,
+    ml INTEGER NOT NULL,
+    created_at REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS journal_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    date TEXT NOT NULL,
+    mood INTEGER,                 -- 1 rough to 5 great, NULL if not picked
+    body TEXT NOT NULL DEFAULT '',
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
 """
 
 # (table, column, sqlite type) — added after initial release, applied via ALTER TABLE
@@ -419,6 +456,10 @@ _MIGRATIONS = [
     # stored per-occurrence, just computed on the fly in calendar_view().
     ("notes", "recurrence", "TEXT NOT NULL DEFAULT 'once'"),
     ("users", "email_verified_at", "REAL"),
+    # The 6-digit code sent next to the link: only its keyed hash, and how
+    # many times someone has tried to guess it.
+    ("email_verifications", "code_hash", "TEXT"),
+    ("email_verifications", "attempts", "INTEGER NOT NULL DEFAULT 0"),
     ("users", "is_admin", "INTEGER NOT NULL DEFAULT 0"),
     ("users", "disabled_at", "REAL"),
     ("users", "password_changed_at", "REAL"),
@@ -446,6 +487,7 @@ _USER_SCOPED_TABLES = [
     "budget_categories", "transactions", "recurring_transactions",
     "savings_goals", "passwords", "notes", "note_images", "note_voice", "notifications",
     "workout_exercises", "workout_sets",
+    "focus_sessions", "sleep_log", "water_log", "journal_entries",
 ]
 
 # These four tables carried a table-level constraint in the old single-user
@@ -921,6 +963,26 @@ def create_email_verification(user_id: int, ttl_seconds: int = 60 * 60 * 48) -> 
     return token
 
 
+def set_verification_code(token: str, code_hash: str) -> None:
+    with get_conn() as conn:
+        conn.execute("UPDATE email_verifications SET code_hash = ? WHERE token = ?", (code_hash, token))
+
+
+def latest_verification(user_id: int):
+    """The newest email sent to this person. Older codes stop working as soon
+    as a new one goes out."""
+    with get_conn() as conn:
+        return conn.execute("SELECT * FROM email_verifications WHERE user_id = ? ORDER BY id DESC LIMIT 1", (user_id,)).fetchone()
+
+
+def count_code_attempt(verification_id: int) -> int:
+    """Counts a try before it is checked, so tries sent at the same moment
+    can't slip past the limit. Returns how many there have been."""
+    with get_conn() as conn:
+        conn.execute("UPDATE email_verifications SET attempts = attempts + 1 WHERE id = ?", (verification_id,))
+        return conn.execute("SELECT attempts FROM email_verifications WHERE id = ?", (verification_id,)).fetchone()["attempts"]
+
+
 def get_email_verification(token: str):
     with get_conn() as conn:
         return conn.execute(
@@ -987,6 +1049,9 @@ _CONTENT_TABLES = [
     ("Food logs", "food_log"),
     ("Reminders", "reminders"),
     ("Weight entries", "weight_entries"),
+    ("Focus sessions", "focus_sessions"),
+    ("Nights", "sleep_log"),
+    ("Journal entries", "journal_entries"),
 ]
 
 

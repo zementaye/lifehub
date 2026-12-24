@@ -4,7 +4,7 @@
 {% block content %}
 {% set total = stops | length %}{% set left = total - stops_done %}
 <header class="today-head" id="today">
-  <canvas aria-hidden="true"></canvas>
+  <canvas aria-hidden="true" data-models="{{ url_for('static', filename='animals.bin') }}?v={{ asset_version }}"></canvas>
   <div>
     {% if me.name %}<p class="hi">Good {{ 'morning' if 4 <= hour < 12 else 'afternoon' if hour < 18 and hour >= 12 else 'evening' }}, {{ me.name }}</p>{% endif %}
     <h1><span>{{ today.strftime('%A') }}</span> <span>{{ today.day }} {{ today.strftime('%B') }}</span></h1>
@@ -23,6 +23,22 @@
   <input type="text" id="quick-text" name="text" placeholder="350 lunch, or call Hana tomorrow" maxlength="300" autocomplete="off" required enterkeyhint="go">
   <button type="submit">Add</button>
 </form>
+
+{% set quick = ['rest', 'focus', 'journal'] | reject('in', me.off) | list %}
+{% if quick %}
+<div class="now">
+  {% if 'rest' in quick %}
+  <div class="now-tile tone-sky" data-water><i class="level" style="height:{{ [now.water / now.goal * 100, 100] | min | round(1) }}%" aria-hidden="true"></i>
+    <p><b><span data-water-now>{{ '%g' | format((now.water / 1000) | round(2)) }}</span> L</b>of {{ '%g' | format(now.goal / 1000) }} L water</p><button type="button" data-ml="250" aria-label="Add a glass of water, 250 ml">{{ icon('plus', 's') }}Glass</button></div>
+  {% endif %}
+  {% if 'focus' in quick %}
+  <div class="now-tile tone-deep"><p><b data-focus-now>{{ now.focus // 60 ~ ':' ~ '%02d' | format(now.focus % 60) }}</b>focus today</p><a class="btn" href="{{ url_for('focus') }}">Start</a></div>
+  {% endif %}
+  {% if 'journal' in quick %}
+  <div class="now-tile mood"><p>How's today? <a href="{{ url_for('journal') }}">Write a line</a></p><div class="faces" role="group" aria-label="How's today?">{% for n, (ic, label) in moods.items() %}<button type="button" data-mood="{{ n }}" aria-pressed="{{ 'true' if now.mood == n else 'false' }}" aria-label="{{ label }}" title="{{ label }}">{{ icon(ic) }}</button>{% endfor %}</div></div>
+  {% endif %}
+</div>
+{% endif %}
 
 {% set repeats = [] %}{% if 'nutrition' not in me.off %}{% for u in usual.food[:3] %}{% set _ = repeats.append(('food', u.id, u.name, (u.kcal | money) ~ ' kcal')) %}{% endfor %}{% endif %}{% if 'budget' not in me.off %}{% for u in usual.expense[:3] %}{% set _ = repeats.append(('expense', u.id, u.name, (u.amount | money) ~ ' ' ~ currency)) %}{% endfor %}{% endif %}
 {% if repeats %}

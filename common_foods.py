@@ -25,6 +25,8 @@ COMMON_FOODS = [
     # Grains & carbs
     ("Pasta or spaghetti, cooked", 158, 5.8, 30.9, 0.9, 1.8),
     ("Potato, boiled", 87, 1.9, 20.1, 0.1, 1.8),
+    ("Vegetable rice (rice with vegetables)", 124, 2.3, 22.7, 2.4, 0.8),
+    ("Vegetables, mixed, cooked", 65, 2.9, 13.1, 0.1, 4.4),
     ("White rice, cooked", 130, 2.7, 28.0, 0.3, 0.4),
     ("Brown rice, cooked", 123, 2.7, 26.0, 1.0, 1.6),
     ("Injera (teff flatbread)", 166, 5.5, 34.0, 1.0, 3.0),

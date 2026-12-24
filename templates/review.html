@@ -53,6 +53,9 @@
     <ul class="plain-list num">
       <li><span>Weight</span><span>{% if week.weight %}{{ week.weight }} kg{% if week.weight_change %} <span class="muted">({{ '%+.1f' | format(week.weight_change) | replace('-', '−') }})</span>{% endif %}{% else %}<span class="muted">Not logged</span>{% endif %}</span></li>
       <li><span>Workouts and activities</span><span>{{ week.activities }}{% if week.minutes %} <span class="muted">({{ week.minutes }} min)</span>{% endif %}</span></li>
+      <li><span>Average sleep</span><span>{% if week.rest.sleep %}{{ span(week.rest.sleep) }}{% else %}<span class="muted">Not logged</span>{% endif %}</span></li>
+      {% if week.rest.focus %}<li><span>Focus time</span><span>{{ span(week.rest.focus) }}</span></li>{% endif %}
+      {% if week.rest.mood %}<li><span>Most days felt</span><span>{{ week.rest.mood }}</span></li>{% endif %}
       <li><span>Average calories</span><span>{% if week.avg_calories %}{{ week.avg_calories | money }} <span class="muted">over {{ week.food_days }} logged day{{ 's' if week.food_days != 1 }}</span>{% else %}<span class="muted">Not logged</span>{% endif %}</span></li>
       <li><span>Average protein</span><span>{% if week.avg_protein %}{{ week.avg_protein }} g{% else %}<span class="muted">Not logged</span>{% endif %}</span></li>
     </ul>

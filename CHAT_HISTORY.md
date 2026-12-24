@@ -1492,3 +1492,12 @@ Changed files: `templates/home.html`, `CHAT_HISTORY.md`.
 - Landing page: the camera moves across, up, diagonally and back, and the words follow. The app's screens cross sideways.
 - Week in review draws the week as a ridge. Page changes arrive from the side you moved in the menu.
 - Removed `botanical.py`, `static/meadow.js`, `templates/_plate.html`, `templates/_bloom.html` and the old pictures. No data or feature changed.
+
+## 2026-12-24 — Smoother road, Ethiopian animals, four new tools, email code
+- 3D road: about four times less work per frame (cheaper edge smoothing, shadows worked out once, glow at quarter size). It starts after the page is up, slows to 30 frames a second when nothing moves, and drops trees and glow before it drops sharpness.
+- Animals: geladas, walia ibex, Ethiopian wolves and bearded vultures (`static/animals.bin`, silhouettes in `static/animals.svg`). On the landing page, Today and sign-in.
+- Landing page: two new sections (the week as a ridge an ibex walks; At home in Ethiopia) and three more tools. Captions are no longer cut off.
+- New tools: Focus (timer), Sleep and water, Journal. Code in `daybook.py`, `static/day.js`. New tables: `focus_sessions`, `sleep_log`, `water_log`, `journal_entries`, created at start-up. In the backup, account deletion, search, Week in review, the Add sheet and Personalise.
+- Sign-up: the email now holds a 6-digit code as well as the link. `/confirm-email` checks it with an animation for right and wrong (wrong also vibrates where the phone allows it). 30 minutes, 6 tries, stored hashed. New columns on `email_verifications`: `code_hash`, `attempts`.
+- Food search: "rice with veggie" finds rice with vegetables; joining words are ignored; packaged products are added under the list and a failure no longer wipes it.
+- Not tested: live Open Food Facts, a real Resend email, Turso, and speed on a real phone.

@@ -3,6 +3,7 @@ weekly review and search. Nothing in here writes to the database."""
 import calendar
 from datetime import date, datetime, timedelta
 
+import daybook
 import db
 import scheduler
 
@@ -207,6 +208,7 @@ def week_review(user_id: int, offset: int = 0) -> dict:
         "activities": activity["c"], "minutes": activity["m"],
         "food_days": food["d"], "avg_calories": round(food["cal"] / food["d"]) if food["d"] else None,
         "avg_protein": round(food["p"] / food["d"]) if food["d"] else None,
+        "rest": daybook.week(user_id, s, e),
         "todos_done": todos_done, "open_todos": open_todos, "ahead": ahead,
     }
 
@@ -250,6 +252,7 @@ def search(user_id: int, q: str, limit: int = 5) -> list:
         ("password", "key-round", "passwords", "SELECT id, label AS title, COALESCE(NULLIF(username,''),'Password') AS sub FROM passwords WHERE user_id = ? AND (label LIKE ? ESCAPE '\\' OR username LIKE ? ESCAPE '\\')", 2, "#pw-{id}"),
         ("bucket list", "mountain", "bucket_list", "SELECT id, title, category AS sub FROM bucket_list WHERE user_id = ? AND title LIKE ? ESCAPE '\\'", 1, "#bucket-{id}"),
         ("saving", "piggy-bank", "budget", "SELECT id, name AS title, 'Savings goal' AS sub FROM savings_goals WHERE user_id = ? AND name LIKE ? ESCAPE '\\'", 1, "#plan"),
+        ("journal", "book-open", "journal", "SELECT id, date AS title, body AS sub, date AS day FROM journal_entries WHERE user_id = ? AND body LIKE ? ESCAPE '\\' ORDER BY date DESC", 1, ""),
     ]
     out = []
     with db.get_conn() as conn:
@@ -257,7 +260,7 @@ def search(user_id: int, q: str, limit: int = 5) -> list:
             for r in conn.execute(f"{sql} LIMIT {int(limit)}", (user_id, *([like] * n))).fetchall():
                 r = dict(r)
                 out.append({"kind": kind, "icon": icon, "title": r["title"], "sub": " ".join(str(r["sub"]).split())[:90],
-                            "endpoint": endpoint, "args": {"month": r["month"]} if r.get("month") else {},
+                            "endpoint": endpoint, "args": {"month": r["month"]} if r.get("month") else {"day": r["day"]} if r.get("day") else {},
                             "anchor": anchor.format(id=r["id"])})
     low = q.lower()
     out.sort(key=lambda r: (not r["title"].lower().startswith(low), low not in r["title"].lower()))

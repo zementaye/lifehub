@@ -10,6 +10,7 @@ import uuid
 import calendar
 from datetime import date, datetime, timedelta, timezone
 from functools import wraps
+from zoneinfo import ZoneInfo
 
 import itsdangerous
 import requests
@@ -31,6 +32,7 @@ import capture
 import exercises as exercise_library
 import config
 import crypto
+import daybook
 import db
 import insights
 import nutrition_api
@@ -517,7 +519,7 @@ def register():
     session["user_id"] = user_id
     session.permanent = True
     session["session_issued_at"] = time.time()
-    _start_email_verification(user_id, email)
+    sent = _start_email_verification(user_id, email)
     # Same "come back here after auth" support login() has — most useful
     # for someone who followed a shared-dates link (/shared/<token>) but
     # didn't have an account yet: sign up, then land straight back on the
@@ -527,7 +529,10 @@ def register():
     # email — they're already getting the verification email below, and
     # a second "new device" email for the browser they just registered
     # from would just be redundant noise.
-    resp = make_response(redirect(next_path or url_for("personalise")))
+    if sent:
+        # The code page comes first; it hands them on afterwards.
+        session["after_confirm"] = next_path or url_for("personalise")
+    resp = make_response(redirect(url_for("confirm_email") if sent else next_path or url_for("personalise")))
     return _remember_device(resp, user_id)
 
 
@@ -773,26 +778,85 @@ def reset_password(token):
     return redirect(url_for("login"))
 
 
-def _start_email_verification(user_id: int, email: str) -> None:
+CODE_LIFETIME = 30 * 60
+CODE_TRIES = 6
+
+
+def _code_hash(token: str, code: str) -> str:
+    return hmac.new(str(app.secret_key).encode(), f"{token}:{code}".encode(), "sha256").hexdigest()
+
+
+def _email_code(user_id: int, email: str):
+    """Sends one email with a 6-digit code and a link; either confirms."""
+    token, code = db.create_email_verification(user_id), f"{secrets.randbelow(1_000_000):06d}"
+    db.set_verification_code(token, _code_hash(token, code))
+    link = f"{config.APP_BASE_URL.rstrip('/')}{url_for('verify_email', token=token)}"
+    return _send_verification_email(email, link, code)
+
+
+def _live_code(user_id: int):
+    v = db.latest_verification(user_id)
+    return v if v and v["code_hash"] and not v["used_at"] and v["attempts"] < CODE_TRIES and v["created_at"] > db.now() - CODE_LIFETIME else None
+
+
+def _start_email_verification(user_id: int, email: str) -> bool:
     """Called right after an account is created. Sends a verification email
     if Resend is configured; otherwise there's no way for the user to receive
     a link at all, so — consistent with how this app treats every other
     optional integration (Telegram, B2, Turso) — the requirement quietly
     doesn't apply rather than leaving the account permanently unverifiable.
+    Returns True if there's a code on its way.
     """
     if not config.RESEND_API_KEY:
         db.mark_email_verified(user_id)
         flash("Welcome to LifeHub!")
-        return
+        return False
 
-    token = db.create_email_verification(user_id)
-    verify_link = f"{config.APP_BASE_URL.rstrip('/')}{url_for('verify_email', token=token)}"
-    ok, err = _send_verification_email(email, verify_link)
-    if ok:
-        flash("Welcome to LifeHub! Check your email to verify your account.")
-    else:
+    ok, err = _email_code(user_id, email)
+    if not ok:
         logger.error("Failed to send verification email to %s: %s", email, err)
         flash("Welcome to LifeHub! We couldn't send a confirmation email just now. You can resend it from Profile.")
+    return ok
+
+
+@app.route("/confirm-email", methods=["GET", "POST"])
+@login_required
+def confirm_email():
+    """Typing the code from the email. JSON from the page's script, or a
+    plain form post without it."""
+    user, after = db.get_user_by_id(g.user_id), session.get("after_confirm") or url_for("dashboard")
+    if request.method == "GET":
+        if db.is_email_verified(user):
+            return redirect(after)
+        return render_template("confirm_email.html", email=user["email"], live=_live_code(g.user_id) is not None, after=after)
+
+    data = (request.get_json(silent=True) or {}) if request.is_json else request.form
+    code = re.sub(r"\D", "", str(data.get("code") or ""))
+    v, error = _live_code(g.user_id), None
+    if db.is_email_verified(user):
+        pass
+    elif len(code) != 6:
+        error = "The code has 6 digits"
+    elif not v:
+        error = "That code has run out. Send a new one."
+    else:
+        tries = db.count_code_attempt(v["id"])
+        if tries > CODE_TRIES or not hmac.compare_digest(v["code_hash"], _code_hash(v["token"], code)):
+            left = max(0, CODE_TRIES - tries)
+            error = f"That's not the code. {left} {'try' if left == 1 else 'tries'} left." if left else "Too many tries. Send a new code."
+        else:
+            db.mark_email_verified(g.user_id)
+            db.use_email_verification(v["token"])
+    if error:
+        if request.is_json:
+            return jsonify(ok=False, error=error, dead=_live_code(g.user_id) is None), 400
+        flash(error)
+        return redirect(url_for("confirm_email"))
+    session.pop("after_confirm", None)
+    if request.is_json:
+        return jsonify(ok=True, next=after)
+    flash("Your email is confirmed")
+    return redirect(after)
 
 
 @app.route("/verify-email/<token>")
@@ -825,11 +889,10 @@ def resend_verification():
         flash("Email verification isn't configured on this server, so your account has been marked verified.")
         return redirect(request.referrer or url_for("settings"))
 
-    token = db.create_email_verification(g.user_id)
-    verify_link = f"{config.APP_BASE_URL.rstrip('/')}{url_for('verify_email', token=token)}"
-    ok, err = _send_verification_email(user["email"], verify_link)
+    ok, err = _email_code(g.user_id, user["email"])
     if ok:
-        flash("Verification email sent — check your inbox.")
+        flash("A new code is on its way.")
+        return redirect(url_for("confirm_email"))
     else:
         logger.error("Failed to resend verification email to %s: %s", user["email"], err)
         flash("Couldn't send the verification email right now. Please try again shortly.")
@@ -877,17 +940,18 @@ def _send_reset_email(to_email: str, reset_link: str):
     )
 
 
-def _send_verification_email(to_email: str, verify_link: str):
+def _send_verification_email(to_email: str, verify_link: str, code: str):
     if not config.RESEND_API_KEY:
         return False, "RESEND_API_KEY not configured"
 
     return _send_via_resend(
         to_email=to_email,
-        subject="Verify your Life Hub email",
+        subject=f"{code} is your LifeHub code",
         body=(
-            f"Welcome to LifeHub! Please verify your email address to finish setting up your account.\n\n"
-            f"Verify your email: {verify_link}\n\n"
-            f"This link expires in 48 hours. If you didn't create this account, you can ignore this email."
+            f"Welcome to LifeHub. Your code is:\n\n{code}\n\n"
+            f"Type it on the page where you signed up. It works for 30 minutes.\n\n"
+            f"Or open this link instead, any time in the next 48 hours: {verify_link}\n\n"
+            f"If you didn't create this account, you can ignore this email."
         ),
     )
 
@@ -1137,7 +1201,13 @@ def home():
     Logged-in users get a 'Go to Dashboard' link instead of Log In/Sign Up
     (see home.html), but they're not force-redirected off this page, so the
     URL still works as a normal home page for anyone, logged in or not."""
-    return render_template("home.html")
+    day = datetime.now(ZoneInfo("Africa/Addis_Ababa")).date()
+    plates = []
+    for name in ("Doro wat", "Tibs", "Injera firfir"):
+        found = nutrition_api.search_foods(name)
+        if found and found[0]["portions"]:
+            plates.append((name, round(found[0]["calories"] * found[0]["portions"][0]["grams"] / 100)))
+    return render_template("home.html", day=day, eth=insights.ethiopian_date(day), plates=plates)
 
 
 @app.route("/healthz")
@@ -1234,6 +1304,7 @@ def dashboard():
         usual=capture.usual(user_id, _meal_now(user_id)), hour=datetime.now(scheduler.get_tz(user_id)).hour,
         totals=totals, next_up=_next_up_summary(user_id, skip_due_today=True), today=today_d,
         ethiopian=insights.ethiopian_date(today_d) if insights.show_ethiopian(user_id) else None,
+        now=daybook.today(user_id), moods=daybook.MOODS,
         stops=stops, stops_done=sum(1 for s in stops if s["done"]),
     )
 
@@ -1365,17 +1436,19 @@ def quick_log_options():
             "SELECT c.id, c.name FROM budget_categories c LEFT JOIN transactions t ON t.category_id = c.id AND t.user_id = c.user_id "
             "WHERE c.user_id = ? GROUP BY c.id ORDER BY COUNT(t.id) DESC, c.name LIMIT 12", (g.user_id,)).fetchall()
         w = conn.execute("SELECT weight_kg FROM weight_entries WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT 1", (g.user_id,)).fetchone()
+        night = conn.execute("SELECT bed, wake FROM sleep_log WHERE user_id = ? ORDER BY date DESC LIMIT 1", (g.user_id,)).fetchone()
     return jsonify(usual=capture.usual(g.user_id, meal if meal in MEAL_LABELS else "snack"), categories=[dict(c) for c in cats],
-                   weight=w["weight_kg"] if w else None, currency=db.get_setting(g.user_id, "currency", "ETB") or "ETB")
+                   weight=w["weight_kg"] if w else None, night=dict(night) if night else None, currency=db.get_setting(g.user_id, "currency", "ETB") or "ETB")
 
 
 # ── Personal set-up ──────────────────────────────────────────────────────
 
 # Everything the menu can hide. Hiding a tool never touches what's in it.
 TOOLS = [
-    ("Plan", [("calendar_view", "calendar-days", "Calendar"), ("reminders", "circle-check", "To do"), ("habits", "repeat", "Habits"), ("bucket_list", "mountain", "Bucket list")]),
-    ("Money and body", [("budget", "wallet", "Budget"), ("health", "heart-pulse", "Health"), ("workouts_page", "dumbbell", "Workouts"), ("nutrition", "utensils", "Nutrition")]),
-    ("Keep", [("notes", "notebook-pen", "Notes"), ("vault", "id-card", "ID vault"), ("passwords", "key-round", "Passwords")]),
+    ("Plan", [("calendar_view", "calendar-days", "Calendar"), ("reminders", "circle-check", "To do"), ("habits", "repeat", "Habits"), ("focus", "timer", "Focus")]),
+    ("Money and goals", [("budget", "wallet", "Budget"), ("bucket_list", "mountain", "Bucket list")]),
+    ("Body", [("health", "heart-pulse", "Health"), ("rest", "glass-water", "Sleep and water"), ("nutrition", "utensils", "Nutrition"), ("workouts_page", "dumbbell", "Workouts")]),
+    ("Keep", [("journal", "book-open", "Journal"), ("notes", "notebook-pen", "Notes"), ("vault", "id-card", "ID vault"), ("passwords", "key-round", "Passwords")]),
 ]
 TODAY_CARDS = [("money", "Money this month", "budget"), ("next", "Coming up", "calendar_view"), ("food", "Food today", "nutrition"), ("body", "Body", "health")]
 STARTERS = ["Morning walk", "Read 20 minutes", "Drink 2 litres of water", "Stretch", "Sleep before 11"]
@@ -1399,6 +1472,120 @@ def _me():
 @app.context_processor
 def inject_me():
     return {"me": _me(), "all_tools": TOOLS}
+
+
+# ── Focus, sleep and water, journal ──────────────────────────────────────
+# These take JSON from the pages' scripts or a plain form post.
+
+def _posted():
+    return (request.get_json(silent=True) or {}) if request.is_json else request.form
+
+
+def _past_day(value, reach=3650):
+    """A date the person sent, if it's real and not in the future."""
+    today = scheduler.today_local(g.user_id)
+    try:
+        d = date.fromisoformat(str(value))
+    except ValueError:
+        return today
+    return d if timedelta(0) <= today - d <= timedelta(days=reach) else today
+
+
+def _answer(ok, message, endpoint, kind=None, row=None, **more):
+    if request.is_json:
+        return (jsonify(ok=True, message=message, kind=kind, id=row, **more), 200) if ok else (jsonify(ok=False, error=message), 400)
+    flash(message)
+    return redirect(url_for(endpoint))
+
+
+@app.route("/focus", methods=["GET", "POST"])
+@login_required
+def focus():
+    if request.method == "GET":
+        return render_template("focus.html", f=daybook.focus(g.user_id), span=daybook.span)
+    data = _posted()
+    minutes = _int(data.get("minutes"))
+    if not minutes or not 1 <= minutes <= 720:
+        return _answer(False, "Add how many minutes, from 1 to 720", "focus")
+    day = _past_day(data.get("date"))
+    # The timer sends when it ended, in case the page was closed meanwhile
+    ended = _float(data.get("ended"))
+    if ended:
+        try:
+            day = _past_day(datetime.fromtimestamp(ended / 1000, scheduler.get_tz(g.user_id)).date().isoformat())
+        except (ValueError, OverflowError, OSError):
+            pass
+    subject = re.sub(r"\s+", " ", str(data.get("subject") or "")).strip()[:60]
+    row = daybook.add_focus(g.user_id, subject, minutes, day.isoformat())
+    return _answer(True, f"Saved {daybook.span(minutes)}" + (f" of {subject}" if subject else " of focus"), "focus", "focus", row)
+
+
+@app.route("/rest")
+@login_required
+def rest():
+    return render_template("rest.html", r=daybook.rest(g.user_id), span=daybook.span)
+
+
+@app.route("/rest/water", methods=["POST"])
+@login_required
+def add_water():
+    ml = _int(_posted().get("ml"))
+    if not ml or not 50 <= ml <= 3000:
+        return _answer(False, "Add an amount from 50 to 3,000 ml", "rest")
+    row, total = daybook.drink(g.user_id, ml)
+    return _answer(True, f"{ml} ml of water added", "rest", "water", row, total=total, goal=daybook.water_goal(g.user_id))
+
+
+@app.route("/rest/sleep", methods=["POST"])
+@login_required
+def add_sleep():
+    data = _posted()
+    bed, wake = str(data.get("bed") or ""), str(data.get("wake") or "")
+    minutes = daybook.night(bed, wake)
+    if minutes is None:
+        return _answer(False, "Check the two times. A night can be up to 16 hours.", "rest")
+    row = daybook.save_night(g.user_id, _past_day(data.get("date")).isoformat(), bed, wake, minutes)
+    return _answer(True, f"Saved {daybook.span(minutes)} of sleep", "rest", "sleep", row)
+
+
+@app.route("/rest/goal", methods=["POST"])
+@login_required
+def set_water_goal():
+    litres = _float(str(request.form.get("litres", "")).replace(",", "."))
+    if not litres or not .5 <= litres <= 6:
+        return _answer(False, "Pick a goal from 0.5 to 6 litres", "rest")
+    db.set_setting(g.user_id, "water_goal", str(round(litres * 1000)))
+    return _answer(True, f"Your water goal is {litres:g} litres a day", "rest")
+
+
+@app.route("/journal", methods=["GET", "POST"])
+@login_required
+def journal():
+    if request.method == "GET":
+        return render_template("journal.html", j=daybook.journal(g.user_id, _past_day(request.args.get("day"))), moods=daybook.MOODS)
+    data = _posted()
+    mood = _int(data.get("mood"))
+    mood = mood if mood in daybook.MOODS else None
+    body = str(data["body"]).strip()[:10000] if "body" in data else None
+    if mood is None and not body:
+        return _answer(False, "Pick how the day was, or write a line", "journal")
+    day = _past_day(data.get("date"))
+    row = daybook.save_entry(g.user_id, day.isoformat(), mood, body)
+    if request.is_json:
+        return jsonify(ok=True, message=f"Saved to your journal: {daybook.MOODS[mood][1].lower()} day" if mood and body is None else "Saved", id=row)
+    flash("Saved to your journal")
+    return redirect(url_for("journal", day=day.isoformat() if day != scheduler.today_local(g.user_id) else None))
+
+
+@app.route("/<any(focus, water, sleep, journal):what>/<int:row_id>/delete", methods=["POST"])
+@login_required
+def delete_daybook(what, row_id):
+    table, page, said = {"focus": ("focus_sessions", "focus", "Session deleted"), "water": ("water_log", "rest", "Drink removed"),
+                         "sleep": ("sleep_log", "rest", "Night deleted"), "journal": ("journal_entries", "journal", "Entry deleted")}[what]
+    with db.get_conn() as conn:
+        conn.execute(f"DELETE FROM {table} WHERE id = ? AND user_id = ?", (row_id, g.user_id))
+    flash(said)
+    return redirect(url_for(page))
 
 
 @app.route("/personalise", methods=["GET", "POST"])
@@ -1448,7 +1635,7 @@ def review():
     offset = max(min(request.args.get("week", 0, type=int), 0), -520)
     week = insights.week_review(g.user_id, offset)
     return render_template(
-        "review.html", week=week, today=scheduler.today_local(g.user_id),
+        "review.html", week=week, span=daybook.span, today=scheduler.today_local(g.user_id),
         currency=db.get_setting(g.user_id, "currency", "ETB") or "ETB",
         ethiopian=(insights.ethiopian_date(week["start"]), insights.ethiopian_date(week["end"]))
         if insights.show_ethiopian(g.user_id) else None,
@@ -2031,7 +2218,7 @@ def nutrition_search():
         try:
             return {"results": nutrition_api.search_products(q)}
         except nutrition_api.FoodServiceDown:
-            return {"results": [], "error": "Open Food Facts isn't answering right now. Try again in a minute, or add the food yourself."}, 502
+            return {"results": [], "error": "The packaged product list isn't answering right now. Everything above still works."}, 502
     return {"results": _own_foods(q) + nutrition_api.search_foods(q)}
 
 
@@ -4861,6 +5048,7 @@ def export_data():
         "profile", "weight_entries", "sessions", "custom_foods", "food_log",
         "documents", "notes", "todos", "workout_exercises", "workout_sets", "reminders", "habits", "habit_checkins", "bucket_list", "bucket_categories", "budget_categories",
         "transactions", "recurring_transactions", "savings_goals", "savings_contributions", "settings",
+        "focus_sessions", "sleep_log", "water_log", "journal_entries",
     ]
     # habit_checkins and savings_contributions don't carry user_id directly
     # (they hang off habits/savings_goals), so they're scoped via a subquery

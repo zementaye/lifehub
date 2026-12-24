@@ -11,7 +11,7 @@
 <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint or request.endpoint in also %}class="active" aria-current="page"{% endif %}>{{ icon(icon_name) }}{{ label }}</a>
 {%- endmacro %}
 {% set unread = unread_notification_count or 0 %}
-<body class="page-{{ request.endpoint }}" data-icons="{{ url_for('static', filename='icons.svg', v=asset_version) }}" data-today="{{ app_today }}">
+<body class="page-{{ request.endpoint }}" data-icons="{{ url_for('static', filename='icons.svg', v=asset_version) }}" data-today="{{ app_today }}" data-me="{{ g.user_id or 0 }}">
 <a href="#main" class="skip-link">Skip to content</a>
 
 <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
@@ -37,6 +37,7 @@
     <a href="{{ url_for('dashboard') }}" class="brand">{% include "_brand_mark.html" %}LifeHub</a>
     <button type="button" class="search-trigger" data-cmd="search" aria-label="Find or add anything">{{ icon('search') }}<span class="label">Find or add anything</span><span class="keys"><kbd>Ctrl</kbd><kbd>K</kbd></span></button>
     <div class="topbar-end">
+      {% if 'focus' not in me.off %}<a class="focus-pill" id="focus-pill" href="{{ url_for('focus') }}" aria-label="Focus timer running" hidden>{{ icon('timer') }}<b></b></a>{% endif %}
       <button type="button" class="add-btn" data-log="">{{ icon('plus') }}Add</button>
       {% if user %}<button type="button" id="ai-fab" class="icon-link" aria-haspopup="dialog" aria-expanded="false" aria-controls="ai-popup" aria-label="Open assistant">{{ icon('wand-sparkles') }}<span class="label">Ask</span></button>{% endif %}
       <a href="{{ url_for('notifications') }}" class="icon-link" aria-label="Notifications{% if unread %}, {{ unread }} unread{% endif %}">{{ icon('bell') }}{% if unread %}<span class="count">{{ unread if unread < 100 else '99+' }}</span>{% endif %}</a>
@@ -46,8 +47,8 @@
   <main class="content" id="main">
     {% if user and not user.email_verified_at %}
       <div class="notice">
-        <span>Confirm your email. We sent a link to {{ user.email }}.</span>
-        <form method="post" action="{{ url_for('resend_verification') }}"><button type="submit" class="secondary small">Send it again</button></form>
+        <span>Confirm your email with the code we sent to {{ user.email }}.</span>
+        <a class="btn secondary small" href="{{ url_for('confirm_email') }}">Enter code</a>
       </div>
     {% endif %}
     {% block content %}{% endblock %}
@@ -84,7 +85,8 @@
   ('dashboard', 'house', 'Today', 'dashboard home'), ('calendar_view', 'calendar-days', 'Calendar', 'month dates'),
   ('reminders', 'circle-check', 'To do', 'tasks reminders todo'), ('habits', 'repeat', 'Habits', 'streak routine'),
   ('budget', 'wallet', 'Budget', 'money spend expense income savings recurring'), ('review', 'chart-column', 'Week in review', 'weekly summary'),
-  ('notes', 'notebook-pen', 'Notes', 'voice photo'), ('nutrition', 'utensils', 'Nutrition', 'food meals calories'),
+  ('focus', 'timer', 'Focus', 'timer study pomodoro concentrate'), ('rest', 'glass-water', 'Sleep and water', 'drink night bed hydration'),
+  ('journal', 'book-open', 'Journal', 'diary mood day'), ('notes', 'notebook-pen', 'Notes', 'voice photo'), ('nutrition', 'utensils', 'Nutrition', 'food meals calories'),
   ('workouts_page', 'dumbbell', 'Workouts', 'gym lift exercise'), ('health', 'heart-pulse', 'Health', 'weight bmi body activity'),
   ('vault', 'id-card', 'ID vault', 'documents passport licence license'), ('passwords', 'key-round', 'Passwords', 'login'),
   ('bucket_list', 'mountain', 'Bucket list', 'goals someday'), ('notifications', 'bell', 'Notifications', 'alerts'),
@@ -121,7 +123,7 @@
     {% else %}
       <div class="ai-pane" data-pane="ask">
         <div class="ai-thread" id="ai-ask-thread" aria-live="polite">
-          <div class="ai-msg ai-msg-bot">Ask about your budget, habits, to-dos, meals or weight. Your notes, passwords and ID vault are never shared with me.</div>
+          <div class="ai-msg ai-msg-bot">Ask about your budget, habits, to-dos, meals or weight. Your notes, journal, passwords and ID vault are never shared with me.</div>
         </div>
         <div class="ai-mic-status" id="ai-ask-mic-status"></div>
         <form id="ai-ask-form" class="ai-input-row">
@@ -149,6 +151,7 @@
 <script src="{{ url_for('static', filename='app.js') }}?v={{ asset_version }}"></script>
 <script src="{{ url_for('static', filename='hub.js') }}?v={{ asset_version }}"></script>
 <script src="{{ url_for('static', filename='log.js') }}?v={{ asset_version }}"></script>
+<script src="{{ url_for('static', filename='day.js') }}?v={{ asset_version }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

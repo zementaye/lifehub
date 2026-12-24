@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import delete_btn with context %}
+{% block title %}Sleep and water | LifeHub{% endblock %}
+{% block meta_description %}How much you drank today and how you've been sleeping.{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Sleep and water</h1></div>
+  <div class="page-actions"><button type="button" class="secondary" data-reveal="#water-goal">Change water goal</button></div>
+</div>
+
+<section class="card" id="water-goal" hidden>
+  <h3>Water goal</h3>
+  <form method="post" action="{{ url_for('set_water_goal') }}" class="inline-form">
+    <label>Litres a day <input type="number" name="litres" step="0.1" min="0.5" max="6" inputmode="decimal" value="{{ '%g' | format(r.goal / 1000) }}" required></label>
+    <button type="submit">Save goal</button>
+  </form>
+</section>
+
+<div class="cols">
+  <section class="card tone-sky water" aria-labelledby="w-h" data-water>
+    <i class="level" style="height:{{ r.pct }}%" aria-hidden="true"></i>
+    <h2 id="w-h">Water today</h2>
+    <p class="figure"><span data-water-now>{{ '%g' | format((r.water / 1000) | round(2)) }}</span> <small>of {{ '%g' | format(r.goal / 1000) }} litres</small></p>
+    <div class="pours">{% for ml, label in [(250, 'Glass'), (500, 'Bottle'), (1000, 'Litre')] %}
+      <form method="post" action="{{ url_for('add_water') }}"><input type="hidden" name="ml" value="{{ ml }}"><button type="submit" data-ml="{{ ml }}">{{ icon('plus', 's') }}{{ label }}<small>{{ ml }} ml</small></button></form>{% endfor %}
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="ww-h">
+    <h2 id="ww-h">Water, last seven days</h2>
+    <div class="week-bars sky">{% for d in r.week %}<div class="{{ 'today' if d.today }}"><span class="track"><i style="height:{{ d.pct }}%;--i:{{ loop.index0 }}"></i></span><b>{{ '%g L' | format((d.value / 1000) | round(2)) if d.value else '' }}</b><span>{{ d.name }}</span></div>{% endfor %}</div>
+    {% if r.drinks %}<ul class="plain-list">{% for d in r.drinks[:6] %}<li><span>{{ d.ml }} ml</span><span class="meta">{{ d.at }}</span>{{ delete_btn(url_for('delete_daybook', what='water', row_id=d.id), 'Remove ' ~ d.ml ~ ' ml?', 'Remove drink') }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+</div>
+
+<section class="card tone-deep" aria-labelledby="s-h">
+  <div class="card-head"><h2 id="s-h">Sleep</h2>{% if r.avg %}<span class="muted">{{ span(r.avg) }} a night this week</span>{% endif %}</div>
+  <div class="sleep-top">
+    <p class="figure">{% if r.last_night %}{{ r.last_night.minutes // 60 }}<small> h </small>{{ r.last_night.minutes % 60 }}<small> min last night</small>{% else %}<small>How did you sleep last night?</small>{% endif %}</p>
+    <form method="post" action="{{ url_for('add_sleep') }}" class="inline-form">
+      <label>In bed <input type="time" name="bed" value="{{ r.usual.bed if r.usual else '23:00' }}" required></label>
+      <label>Up <input type="time" name="wake" value="{{ r.usual.wake if r.usual else '07:00' }}" required></label>
+      <label>Morning of <input type="date" name="date" value="{{ r.today }}" max="{{ r.today }}"></label>
+      <button type="submit">Save night</button>
+    </form>
+  </div>
+  {% if r.nights %}
+  <div class="nights">
+    <div class="night axis" aria-hidden="true"><span></span><div><i style="left:0">6 PM</i><i style="left:33.3%">12 AM</i><i style="left:66.6%">6 AM</i><i style="left:100%">12 PM</i></div><span></span></div>
+    {% for n in r.nights %}<div class="night"><span>{{ n.date | nicedate }}</span><div><b style="left:{{ n.left }}%;width:{{ n.width }}%;--i:{{ loop.index0 }}" title="{{ span(n.minutes) }}, {{ n.bed }} to {{ n.wake }}">{{ n.minutes // 60 }}:{{ '%02d' | format(n.minutes % 60) }}</b></div>{{ delete_btn(url_for('delete_daybook', what='sleep', row_id=n.id), 'Delete this night?', 'Delete night') }}</div>{% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

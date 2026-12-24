@@ -56,8 +56,8 @@
       row.after(wrap); draw();
       wrap.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
-    function show(foods, open) {
-      box.replaceChildren();
+    function show(foods, open, more) {
+      if (!more) box.replaceChildren();
       foods.forEach((f) => {
         const b = el('button', 'search-result'); b.type = 'button';
         const name = el('span', 'sr-name', f.name);
@@ -69,15 +69,19 @@
       });
       if (open && box.firstChild) box.firstChild.click();
     }
-    async function get(url, none, open) {
+    // extra: packaged products go under what's already listed
+    async function get(url, none, open, extra) {
       const id = ++seq;
-      const slow = setTimeout(() => { if (id === seq) tell('Searching…'); }, 250);
+      const slow = setTimeout(() => { if (id === seq && !extra) tell('Searching…'); }, 250);
+      const note = extra && el('p', 'muted packed', 'Looking for packaged products…');
+      if (extra) { $$('.packed', box).forEach((n) => n.remove()); box.append(note); }
       try {
         const d = await (await fetch(url)).json();
         if (id !== seq) return;
         const foods = d.results || (d.food ? [d.food] : []);
+        if (extra) { if (foods.length) { note.textContent = 'Packaged products'; show(foods, false, true); } else note.textContent = d.error || none; return; }
         foods.length ? show(foods, open) : tell(d.error || none);
-      } catch (e) { if (id === seq) tell("Search didn't go through. Try again."); } finally { clearTimeout(slow); }
+      } catch (e) { if (id === seq) { if (extra) note.textContent = "Couldn't reach the product list. Everything above still works."; else tell("Search didn't go through. Try again."); } } finally { clearTimeout(slow); }
     }
     const run = () => {
       const q = input.value.trim();
@@ -88,7 +92,7 @@
     input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 160); });
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); run(); } });
     // Only when asked: the product database doesn't allow search as you type.
-    more.addEventListener('click', () => { more.hidden = true; get('/nutrition/search?packaged=1&q=' + encodeURIComponent(input.value.trim()), 'No packaged product by that name.'); });
+    more.addEventListener('click', () => { more.hidden = true; get('/nutrition/search?packaged=1&q=' + encodeURIComponent(input.value.trim()), 'No packaged product by that name.', false, true); });
 
     const stop = () => { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; video.hidden = true; };
     const lookup = (code) => { stop(); codeForm.hidden = true; more.hidden = true; get('/nutrition/barcode/' + encodeURIComponent(code), 'That barcode has no calories listed.', true); };
@@ -169,6 +173,7 @@
           return b;
         }));
         $('[data-categories]', sheet).dataset.any = d.categories.length ? '1' : '';
+        if (d.night && slept && !loaded) { slept.elements.bed.value = d.night.bed; slept.elements.wake.value = d.night.wake; }
         if (weight && d.weight && !weight.elements.weight.value) weight.elements.weight.value = d.weight;
         loaded = m; show(kind, true);
       } catch (e) { /* the forms work without suggestions */ }
@@ -227,6 +232,8 @@
       weight.addEventListener('submit', (e) => { e.preventDefault(); save(weight, '/capture', { kind: 'weight', text: 'weight ' + clean(weight.elements.weight.value) }); });
       $$('[data-by]', weight).forEach((b) => b.addEventListener('click', () => { const f = weight.elements.weight; f.value = (Math.round(((parseFloat(clean(f.value)) || 70) + parseFloat(b.dataset.by)) * 10) / 10).toFixed(1); }));
     }
+    $$('[data-pour]', sheet).forEach((b) => b.addEventListener('click', async () => { b.disabled = true; try { done(await post('/rest/water', { ml: parseInt(b.dataset.pour, 10) })); } catch (e) { say(e); b.disabled = false; } }));
+    const slept = $('#sheet-sleep'); if (slept) slept.addEventListener('submit', (e) => { e.preventDefault(); save(slept, '/rest/sleep', { bed: slept.elements.bed.value, wake: slept.elements.wake.value }); });
     const said = (id, make) => { const f = $(id); if (f) f.addEventListener('submit', (e) => { e.preventDefault(); save(f, '/capture', make(f.elements)); }); };
     said('#sheet-todo', (f) => ({ kind: 'todo', text: f.text.value }));
     said('#sheet-habit', (f) => ({ kind: 'habit', text: f.text.value + ' ' + f.often.value }));

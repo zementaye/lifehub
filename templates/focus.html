@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macros.html" import delete_btn with context %}
+{% block title %}Focus | LifeHub{% endblock %}
+{% block meta_description %}Time one thing at a time and see where your hours went.{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Focus</h1><p>Pick one thing, start the clock, leave the page if you like. It keeps counting.</p></div>
+  <div class="page-actions"><button type="button" class="secondary" data-reveal="#by-hand">Add time by hand</button></div>
+</div>
+
+<section class="card" id="by-hand" hidden>
+  <h3>Add time by hand</h3>
+  <form method="post" action="{{ url_for('focus') }}" class="inline-form">
+    <label class="grow">What on <input type="text" name="subject" maxlength="60" placeholder="Compiler exam"></label>
+    <label>Minutes <input type="number" name="minutes" min="1" max="720" inputmode="numeric" required></label>
+    <label>Date <input type="date" name="date" value="{{ f.today }}" max="{{ f.today }}"></label>
+    <button type="submit">Save time</button>
+  </form>
+</section>
+
+<div class="cols">
+  <section class="card tone-deep timer" id="timer" aria-label="Focus timer">
+    <p class="figure" id="timer-clock" role="timer">25:00</p>
+    <div class="timer-track" aria-hidden="true"><i id="timer-bar"></i></div>
+    <form id="timer-form">
+      <label class="field">What are you working on?<input type="text" name="subject" maxlength="60" autocomplete="off" placeholder="Compiler exam"></label>
+      {% if f.subjects %}<div class="chips" role="group" aria-label="Earlier subjects">{% for s in f.subjects %}<button type="button" data-subject="{{ s }}">{{ s }}</button>{% endfor %}</div>{% endif %}
+      <div class="segmented" role="radiogroup" aria-label="How long">{% for m in [25, 45, 60, 90] %}<label><input type="radio" name="minutes" value="{{ m }}" {{ 'checked' if loop.first }}><span>{{ m }} min</span></label>{% endfor %}</div>
+      <button type="submit" class="go">{{ icon('play') }}Start</button>
+    </form>
+    <div id="timer-run" hidden>
+      <p id="timer-what"></p>
+      <div class="timer-actions"><button type="button" id="timer-pause">{{ icon('pause') }}<span>Pause</span></button><button type="button" class="secondary" id="timer-done">Finish now</button><button type="button" class="quiet" id="timer-drop">Discard</button></div>
+      <p class="hint">Finish now saves the minutes so far.</p>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="fw-h">
+    <div class="card-head"><h2 id="fw-h">Last seven days</h2><span class="muted">{{ span(f.minutes) }} today</span></div>
+    <p class="figure">{% if f.total >= 60 %}{{ f.total // 60 }}<small> h </small>{% endif %}{{ f.total % 60 }}<small> min</small></p>
+    <div class="week-bars">{% for d in f.week %}<div class="{{ 'today' if d.today }}"><span class="track"><i style="height:{{ d.pct }}%;--i:{{ loop.index0 }}"></i></span><b>{{ d.value // 60 ~ ':' ~ '%02d' | format(d.value % 60) if d.value else '' }}</b><span>{{ d.name }}</span></div>{% endfor %}</div>
+    {% for s in f.by[:5] %}<div class="budget-bar-row"><div class="budget-bar-label"><span>{{ s.name }}</span><span>{{ span(s.minutes) }}</span></div><div class="budget-bar-track"><div class="budget-bar-fill" data-target-pct="{{ s.pct }}"></div></div></div>
+    {% else %}<p class="muted">Finish one session and your week starts filling in here.</p>{% endfor %}
+  </section>
+</div>
+
+{% if f.recent %}
+<section class="card">
+  <h2>Sessions</h2>
+  <ul class="plain-list">{% for s in f.recent %}<li><span>{{ s.subject or 'No subject' }}</span><span class="meta">{{ span(s.minutes) }}, {{ s.date | nicedate }}</span>{{ delete_btn(url_for('delete_daybook', what='focus', row_id=s.id), 'Delete this session?', 'Delete session') }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

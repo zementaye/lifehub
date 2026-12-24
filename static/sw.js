@@ -1,7 +1,7 @@
 // Keeps styles, scripts, fonts and icons for a faster start, and shows a
 // plain page when there's no connection. Your entries are never stored here:
 // every page request goes to the server and is not cached.
-const CACHE = 'lifehub-static-v3';
+const CACHE = 'lifehub-static-v4';
 const OFFLINE = '/static/offline.html';
 
 self.addEventListener('install', (e) => {
