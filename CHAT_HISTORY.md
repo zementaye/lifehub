@@ -1382,3 +1382,94 @@ table is in account deletion, the JSON export and the orphan-claim list.
 
 Changed files: `db.py`, `app.py`, `templates/bucket_list.html`,
 `static/style.css`, `README.md`, `CHAT_HISTORY.md`.
+
+## 2026-12-13 — Vercel hosting + landing page UI pass
+
+**Vercel deployment.** LifeHub (`zementaye/lifehub`, `main`) is deployed on
+Vercel (project `lifehub`, production domain `lifehub-drab.vercel.app`) and
+now shares the same Turso database as Render via the env vars set in the
+Vercel project. Known limits on Vercel: the APScheduler reminder/Telegram
+job doesn't run (serverless), so Render still sends reminders until a Vercel
+cron route replaces it; uploads go to Backblaze B2.
+
+**Landing page UI pass** (`templates/home.html` only). The dashboard preview
+moved directly under the hero (it was fourth); emoji in the feature cards and
+floating hero toys replaced by one consistent inline-SVG icon set (coloured
+per card via `--tab-color`); hero calmed down by removing the starfield and
+cutting the draggable toys from six to four; blob layer now fades out at the
+hero's bottom edge and the hero's bottom padding was reduced; feature grid now
+has a lead row of three wider cards (Habits, Nutrition, Budget) over a row of
+four (Notes, To Do, Health, Vault), collapsing to 2 and 1 columns on small
+screens. No new colours — all existing CSS variables.
+
+Changed files: `templates/home.html`, `CHAT_HISTORY.md`.
+
+**Mobile menu button fix** (`static/style.css`). Running the logged-in app
+locally showed the hamburger button on phones was an empty circle: the global
+`button` padding left the 34px circle too little room, so the three bars
+collapsed to 0px tall — and that button is the only way to open the mobile
+nav. Added `padding: 0` and `flex-shrink: 0` on the bars; verified the bars
+render (2px each) and the drawer opens with every section listed.
+
+Changed files: `static/style.css`, `CHAT_HISTORY.md`.
+
+**Checklist and savings-goal layout fixes** (`static/style.css` only), found by
+loading the app locally with seeded test data:
+- Completed rows on Habits, To Do and Bucket List struck through the whole
+  row (streak badge, reminder dropdown, delete icon) because `line-through`
+  sat on the `<li>`. It now applies to the title only.
+- On phones the habit reminder dropdowns squeezed the title into a sliver
+  and overlapped it in the Weekly group. Below 600px they now drop to their
+  own line under the title.
+- The "Withdraw" button on a savings goal card was clipped to "WITHDRA"
+  (global `button` overflow rule + flex shrink); it now keeps its width.
+
+Changed files: `static/style.css`, `CHAT_HISTORY.md`.
+
+**Small UI polish:** (1) Budget's Monthly card now has a "Where it went"
+breakdown — top four spending categories with share of the month's expenses,
+plus a "No category" row when needed (reuses `category_spend`, no new queries;
+hidden when the month has no expenses). (2) The mobile menu's Notifications
+item no longer sits indented from its siblings (it was a flex child with its
+own gap; now the same emoji + text shape as the others). (3) The landing page
+preview shows ETB amounts instead of `$`, matching the app's default currency.
+
+Changed files: `templates/budget.html`, `templates/base.html`,
+`templates/home.html`, `static/style.css`, `CHAT_HISTORY.md`.
+
+**Theme / palette audit.** Ran an automated contrast check (axe-core) across
+light + dark and all six palettes (amber, ocean, sunset, forest, grape, mono)
+on the landing page, login, dashboard, habits, budget, to-do, health,
+nutrition, notes and settings, and compared the habits page across all 12
+combinations side by side. Only one issue: the green "Healthy" tag in the
+landing page preview was 3.7:1 (needs 4.5:1 at that size) — darkened in
+`templates/home.html`. Noted but left alone: the landing page is always
+light regardless of the saved theme (it hard-codes `data-theme="light"`);
+the big date number on the dashboard's Next Up card uses `--rivet`, which is
+dim in dark mode (3.9:1, passes for large text but looks muted).
+
+Changed files: `templates/home.html`, `CHAT_HISTORY.md`.
+
+
+## 2026-12-14 — Landing page follows saved theme
+- Landing page now applies the theme/palette saved in localStorage (first-time visitors still get light/amber). Checked dark + 3 palettes at desktop and phone width: no contrast violations.
+
+## 2026-12-14 — Review of Workouts, Vault, Passwords, Calendar, Profile, Settings
+- Bug: the CSP blocked blob: previews, so picking a file in the Vault showed no image preview (same for Notes photo/voice previews). Added blob: to img-src and a media-src rule.
+- Passwords and Settings form inputs now fill the card width on phones.
+- No overflow or JS errors on the six pages at 1280px and 390px. Workouts table scrolls sideways on phones (delete column offscreen) — left as is.
+
+## 2026-12-14 — Workouts phone table, workout session and AI popup checks
+- Recent Workouts table now fits on phones (delete button visible, no sideways scroll).
+- AI popup welcome messages no longer start with a stray indent (template whitespace was preserved by pre-wrap).
+- Checked: logging sets and adding exercises, AI popup open/close/tab switch/error message (AI calls fail in the sandbox, so replies were not tested), desktop and phone.
+
+## 2026-12-14 — Reminder job on Vercel
+- Added GET /api/cron/tick (Bearer CRON_SECRET) that runs the scheduler tick in catch-up mode, so a once-a-day call still fires reminders/digest after their configured hour. vercel.json schedules it daily at 05:00 UTC (08:00 Addis). Per-habit hourly reminders need a ~15-min external pinger (Vercel free cron is daily only). Jobs dedupe per day in the DB, so Render can keep running alongside.
+
+## 2026-12-24 — Full redesign and new features
+- New interface on every page, including sign-in, landing and admin. The rules behind it are in `DESIGN.md`. All existing routes and forms are kept. No new tables, no new Python packages.
+- New: quick capture without AI (with undo), Ctrl+K search, Week in review, editable habit history, "Done" on dated to-dos, money left per day, password generator, Ethiopian dates (Settings), installable app with an offline page.
+- Bugs fixed: the CSP was blocking nine inline handlers (budget month/year pickers, nutrition date, custom food picker, conditional fields on habits and budget); some pages used the server's date instead of the user's timezone; /admin crashed on local sqlite; saved sites without https:// opened inside LifeHub; the JSON backup left out notes, to-dos and workout sets.
+- Font, icons and Chart.js are served from `static/`, so the CSP no longer allows outside hosts for them.
+- Checked: 81 browser checks over every feature, all pages at phone width, light and dark, contrast for all six colours. Not tested: live AI replies, Telegram, email, Turso and B2, which need real keys.

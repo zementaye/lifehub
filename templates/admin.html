@@ -1,34 +1,33 @@
 {% extends "admin_base.html" %}
-{% block title %}Admin · Overview — Life Hub{% endblock %}
+{% block title %}Overview | LifeHub admin{% endblock %}
 {% block content %}
 <div class="admin-topbar">
   <h1>Overview</h1>
-  <span class="admin-badge">Admin console</span>
 </div>
 
 <div class="grid">
   <div class="card">
     <h3>Users</h3>
     <div class="stat-row">
-      <div class="stat"><span class="stat-value" data-countup="{{ stats.total_users }}">0</span><span class="stat-label">total</span></div>
-      <div class="stat"><span class="stat-value" data-countup="{{ stats.admins }}">0</span><span class="stat-label">admins</span></div>
+      <div class="stat"><span class="stat-value">{{ stats.total_users }}</span><span class="stat-label">Total</span></div>
+      <div class="stat"><span class="stat-value">{{ stats.admins }}</span><span class="stat-label">Admins</span></div>
     </div>
   </div>
 
   <div class="card">
     <h3>Verification</h3>
     <div class="stat-row">
-      <div class="stat"><span class="stat-value" data-countup="{{ stats.verified }}">0</span><span class="stat-label">verified</span></div>
-      <div class="stat"><span class="stat-value" data-countup="{{ stats.unverified }}">0</span><span class="stat-label">unverified</span></div>
+      <div class="stat"><span class="stat-value">{{ stats.verified }}</span><span class="stat-label">Verified</span></div>
+      <div class="stat"><span class="stat-value">{{ stats.unverified }}</span><span class="stat-label">Unverified</span></div>
     </div>
   </div>
 
   <div class="card">
-    <h3>New Signups</h3>
+    <h3>New sign-ups</h3>
     <div class="stat-row">
-      <div class="stat"><span class="stat-value" data-countup="{{ stats.new_today }}">0</span><span class="stat-label">today</span></div>
-      <div class="stat"><span class="stat-value" data-countup="{{ stats.new_week }}">0</span><span class="stat-label">7d</span></div>
-      <div class="stat"><span class="stat-value" data-countup="{{ stats.new_month }}">0</span><span class="stat-label">30d</span></div>
+      <div class="stat"><span class="stat-value">{{ stats.new_today }}</span><span class="stat-label">Today</span></div>
+      <div class="stat"><span class="stat-value">{{ stats.new_week }}</span><span class="stat-label">Last 7 days</span></div>
+      <div class="stat"><span class="stat-value">{{ stats.new_month }}</span><span class="stat-label">Last 30 days</span></div>
     </div>
   </div>
 </div>
@@ -36,13 +35,13 @@
 <div id="chart-load-error" class="card chart-error-card" style="display:none; margin-top: var(--gap-section);">
   <h3>Charts failed to load</h3>
   <p class="muted">
-    The Chart.js library didn't load in this browser — the numbers above are still accurate, but the graphs below can't render. This is usually a blocked/failed request to the chart script (ad blocker, extension, or network filtering), not missing data. Check the browser console/network tab, or reload the page.
+    The numbers above are right, but the chart script was blocked or didn't load, usually by an ad blocker. Allow it and reload the page.
   </p>
 </div>
 
 <div class="card wide" style="margin-top: var(--gap-section);">
-  <h3>Growth — last 30 days</h3>
-  <p class="muted">Daily signups (bars) against the running total (line).</p>
+  <h3>Sign-ups, last 30 days</h3>
+  <p class="muted">Bars are new accounts each day, the line is the running total.</p>
   <canvas id="signupsChart" height="80"></canvas>
 </div>
 
@@ -75,29 +74,11 @@
 
 {% block scripts %}
 <script nonce="{{ csp_nonce() }}">
-// Defined before the Chart.js <script src> tag runs, so its onload/onerror
-// attributes (and the jsdelivr fallback below, if the first CDN is blocked)
-// always have something real to call — no risk of referencing a function
-// that hasn't been defined yet.
 window.__lifehubShowChartError = function () {
-  const el = document.getElementById('chart-load-error');
-  if (el) el.style.display = '';
+  document.getElementById('chart-load-error').style.display = '';
 };
 
-window.__lifehubChartCdnFailed = function () {
-  // cdnjs didn't load (ad blocker / extension / network filtering are the
-  // common causes) — try one alternate CDN before giving up and showing
-  // the error card.
-  const fallback = document.createElement('script');
-  fallback.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';
-  fallback.onload = window.__lifehubInitCharts;
-  fallback.onerror = window.__lifehubShowChartError;
-  document.head.appendChild(fallback);
-};
-
-// Builds every chart on the page. Called from the Chart.js script tag's
-// onload (normal case) or the jsdelivr fallback's onload above. Guarded so
-// it only ever runs once even if, somehow, both end up firing.
+// Builds every chart on the page, once Chart.js has loaded.
 window.__lifehubInitCharts = function () {
   if (window.__lifehubChartsInitialized) return;
   if (typeof Chart === 'undefined') { window.__lifehubShowChartError(); return; }
@@ -110,7 +91,8 @@ window.__lifehubInitCharts = function () {
 
   Chart.defaults.color = muted;
   Chart.defaults.borderColor = border;
-  Chart.defaults.font.family = v('--font-mono') || 'monospace';
+  Chart.defaults.font.family = style.fontFamily;
+  Chart.defaults.font.size = 13;
 
   const alpha = (hex, pct) => hex + Math.round(pct * 2.55).toString(16).padStart(2, '0');
 
@@ -180,19 +162,18 @@ window.__lifehubInitCharts = function () {
 
   // ── Records by feature (horizontal bar) ──
   const content = {{ content_totals | tojson }};
-  const palette = [accent, primary, success, violet, danger, muted, '#5FE0FF', '#FFB454', '#8FD14F'];
   new Chart(document.getElementById('contentChart'), {
     type: 'bar',
     data: {
       labels: content.map(c => c.label),
-      datasets: [{ data: content.map(c => c.count), backgroundColor: content.map((_, i) => palette[i % palette.length]), borderRadius: 4 }],
+      datasets: [{ data: content.map(c => c.count), backgroundColor: accent, borderRadius: 4 }],
     },
     options: {
       indexAxis: 'y',
       plugins: { legend: { display: false } },
       scales: {
         x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: border } },
-        y: { grid: { display: false } },
+        y: { grid: { display: false }, ticks: { autoSkip: false } },
       },
     },
   });
@@ -205,7 +186,7 @@ window.__lifehubInitCharts = function () {
       type: 'bar',
       data: {
         labels: topUsers.map(u => u.email),
-        datasets: [{ data: topUsers.map(u => u.record_count), backgroundColor: alpha(accent, 70), borderRadius: 4 }],
+        datasets: [{ data: topUsers.map(u => u.record_count), backgroundColor: accent, borderRadius: 4, maxBarThickness: 24 }],
       },
       options: {
         indexAxis: 'y',
@@ -219,19 +200,12 @@ window.__lifehubInitCharts = function () {
   }
 };
 
-// Load Chart.js by creating the <script> element in JS and assigning
-// .onload/.onerror as properties, rather than using onload="..."/onerror="..."
-// HTML attributes on a <script src> tag. Our CSP's script-src has no
-// 'unsafe-inline' — the per-request nonce covers <script> elements (this
-// block included) but does NOT cover inline event-handler attributes, so
-// onload="" / onerror="" attributes are silently blocked by the browser
-// no matter what nonce is on the tag. Assigning the handlers as JS
-// properties from inside this already-nonce-authorized script avoids that
-// restriction entirely.
+// Chart.js is served from our own static folder. The handlers are set as
+// properties because the CSP blocks onload="" and onerror="" attributes.
 const chartScript = document.createElement('script');
-chartScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js';
+chartScript.src = "{{ url_for('static', filename='vendor/chart.umd.js') }}";
 chartScript.onload = window.__lifehubInitCharts;
-chartScript.onerror = window.__lifehubChartCdnFailed;
+chartScript.onerror = window.__lifehubShowChartError;
 document.head.appendChild(chartScript);
 </script>
 {% endblock %}

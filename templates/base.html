@@ -1,204 +1,107 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% include "_head.html" %}
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>{% block title %}Life Hub{% endblock %}</title>
-<meta name="description" content="{% block meta_description %}Life Hub — your habits, health, budget, nutrition, notes, reminders, and passwords, kept in one calm, private place.{% endblock %}">
+<title>{% block title %}LifeHub{% endblock %}</title>
+<meta name="description" content="{% block meta_description %}Your habits, health, money, meals, notes and documents in one private place.{% endblock %}">
 <meta name="robots" content="noindex, nofollow">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='1' y='1' width='26' height='26' rx='7' fill='%231C222A' stroke='%232A323C'/%3E%3Ccircle cx='14' cy='5.4' r='1.1' fill='%233A4351'/%3E%3Crect x='6.4' y='13' width='3.6' height='10' rx='1.8' fill='%234CC9E8'/%3E%3Crect x='12.2' y='7' width='3.6' height='16' rx='1.8' fill='%23F0B23D'/%3E%3Crect x='18' y='16' width='3.6' height='7' rx='1.8' fill='%238FD14F'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ asset_version }}">
-<script nonce="{{ csp_nonce() }}">
-  // Set the theme + color palette before first paint so there's no flash
-  // of the wrong mode/colors.
-  (function () {
-    var saved = localStorage.getItem('lifehub-theme');
-    var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    document.documentElement.dataset.themePending = theme;
-    document.documentElement.dataset.palettePending = localStorage.getItem('lifehub-palette') || 'amber';
-  })();
-</script>
 </head>
-<body class="page-{{ request.endpoint }}" data-theme="light" data-palette="amber">
-<script nonce="{{ csp_nonce() }}">
-  document.body.dataset.theme = document.documentElement.dataset.themePending || 'light';
-  document.body.dataset.palette = document.documentElement.dataset.palettePending || 'amber';
-</script>
-<div id="hud-stars" aria-hidden="true"></div>
-<header class="topbar">
-  <button type="button" class="hamburger-btn" id="sidebarToggle" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">
-    <span></span><span></span><span></span>
-  </button>
-  <a href="{{ url_for('dashboard') }}" class="brand">
-    <svg class="brand-mark" viewBox="0 0 28 28" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <rect x="1" y="1" width="26" height="26" rx="7" fill="var(--surface-raised)" stroke="var(--border)"/>
-      <circle cx="14" cy="5.4" r="1.1" fill="var(--rivet)"/>
-      <rect x="6.4" y="13" width="3.6" height="10" rx="1.8" fill="var(--accent)"/>
-      <rect x="12.2" y="7" width="3.6" height="16" rx="1.8" fill="var(--primary)"/>
-      <rect x="18" y="16" width="3.6" height="7" rx="1.8" fill="var(--success)"/>
-    </svg>
-    LIFEHUB
-  </a>
-  <nav class="topnav">
-    <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint=='dashboard' }}">Dashboard</a>
-
-    <div class="nav-group">
-      <button type="button" class="nav-group-toggle {{ 'active' if request.endpoint in ['health','nutrition','workouts_page','workout_session'] }}">
-        Health <span class="caret">▾</span>
-      </button>
-      <div class="nav-group-menu">
-        <a href="{{ url_for('health') }}" class="{{ 'active' if request.endpoint=='health' }}">Health</a>
-        <a href="{{ url_for('workouts_page') }}" class="{{ 'active' if request.endpoint in ['workouts_page','workout_session'] }}">Workouts</a>
-        <a href="{{ url_for('nutrition') }}" class="{{ 'active' if request.endpoint=='nutrition' }}">Nutrition</a>
-      </div>
-    </div>
-
-    <div class="nav-group">
-      <button type="button" class="nav-group-toggle {{ 'active' if request.endpoint in ['vault','passwords','notes'] }}">
-        Vault <span class="caret">▾</span>
-      </button>
-      <div class="nav-group-menu">
-        <a href="{{ url_for('vault') }}" class="{{ 'active' if request.endpoint=='vault' }}">ID Vault</a>
-        <a href="{{ url_for('passwords') }}" class="{{ 'active' if request.endpoint=='passwords' }}">Passwords</a>
-        <a href="{{ url_for('notes') }}" class="{{ 'active' if request.endpoint=='notes' }}">Notes</a>
-      </div>
-    </div>
-
-    <a href="{{ url_for('budget') }}" class="{{ 'active' if request.endpoint=='budget' }}">Budget</a>
-
-    <div class="nav-group">
-      <button type="button" class="nav-group-toggle {{ 'active' if request.endpoint in ['habits','reminders','calendar_view','bucket_list'] }}">
-        Tasks <span class="caret">▾</span>
-      </button>
-      <div class="nav-group-menu">
-        <a href="{{ url_for('habits') }}" class="{{ 'active' if request.endpoint=='habits' }}">Habits</a>
-        <a href="{{ url_for('reminders') }}" class="{{ 'active' if request.endpoint=='reminders' }}">To Do</a>
-        <a href="{{ url_for('calendar_view') }}" class="{{ 'active' if request.endpoint=='calendar_view' }}">Calendar</a>
-        <a href="{{ url_for('bucket_list') }}" class="{{ 'active' if request.endpoint=='bucket_list' }}">Bucket List</a>
-      </div>
-    </div>
-
-    <a href="{{ url_for('profile') }}" class="{{ 'active' if request.endpoint=='profile' }}">Profile</a>
-
-    <a href="{{ url_for('settings') }}" class="nav-end {{ 'active' if request.endpoint=='settings' }}">Settings</a>
-    <a href="{{ url_for('notifications') }}" class="nav-bell {{ 'active' if request.endpoint=='notifications' }}" aria-label="Notifications" title="Notifications">
-      <span class="nav-bell-icon">🔔</span>{% if unread_notification_count %}<span class="nav-bell-count">{{ unread_notification_count if unread_notification_count < 100 else '99+' }}</span>{% endif %}
-    </a>
-  </nav>
-</header>
+{% macro nav(endpoint, icon_name, label, also=()) -%}
+<a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint or request.endpoint in also %}class="active" aria-current="page"{% endif %}>{{ icon(icon_name) }}{{ label }}</a>
+{%- endmacro %}
+{% set unread = unread_notification_count or 0 %}
+<body class="page-{{ request.endpoint }}" data-icons="{{ url_for('static', filename='icons.svg', v=asset_version) }}" data-today="{{ app_today }}">
+<a href="#main" class="skip-link">Skip to content</a>
 
 <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
-<aside class="sidebar" id="sidebar" aria-hidden="true">
-  <div class="sidebar-header">
-    <a href="{{ url_for('dashboard') }}" class="brand">
-      <svg class="brand-mark" viewBox="0 0 28 28" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <rect x="1" y="1" width="26" height="26" rx="7" fill="var(--surface-raised)" stroke="var(--border)"/>
-        <circle cx="14" cy="5.4" r="1.1" fill="var(--rivet)"/>
-        <rect x="6.4" y="13" width="3.6" height="10" rx="1.8" fill="var(--accent)"/>
-        <rect x="12.2" y="7" width="3.6" height="16" rx="1.8" fill="var(--primary)"/>
-        <rect x="18" y="16" width="3.6" height="7" rx="1.8" fill="var(--success)"/>
-      </svg>
-      LIFEHUB
-    </a>
-    <button type="button" class="sidebar-close" id="sidebarClose" aria-label="Close menu">✕</button>
-  </div>
+<aside class="sidebar" id="sidebar" aria-label="Menu">
+  <a href="{{ url_for('dashboard') }}" class="brand">{% include "_brand_mark.html" %}LifeHub</a>
+  <div class="sidebar-head sidebar-close"><span>Menu</span><button type="button" class="btn-icon" id="sidebarClose" aria-label="Close menu">{{ icon('x') }}</button></div>
   <nav class="sidebar-nav">
-    <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint=='dashboard' }}">🏠 Dashboard</a>
-
-    <div class="sidebar-group-label">Health</div>
-    <a href="{{ url_for('health') }}" class="{{ 'active' if request.endpoint=='health' }}">💪 Health</a>
-    <a href="{{ url_for('workouts_page') }}" class="{{ 'active' if request.endpoint in ['workouts_page','workout_session'] }}">🏋️ Workouts</a>
-    <a href="{{ url_for('nutrition') }}" class="{{ 'active' if request.endpoint=='nutrition' }}">🍽️ Nutrition</a>
-
-    <div class="sidebar-group-label">Vault</div>
-    <a href="{{ url_for('vault') }}" class="{{ 'active' if request.endpoint=='vault' }}">🪪 ID Vault</a>
-    <a href="{{ url_for('passwords') }}" class="{{ 'active' if request.endpoint=='passwords' }}">🔑 Passwords</a>
-    <a href="{{ url_for('notes') }}" class="{{ 'active' if request.endpoint=='notes' }}">📝 Notes</a>
-
-    <div class="sidebar-group-label">Money</div>
-    <a href="{{ url_for('budget') }}" class="{{ 'active' if request.endpoint=='budget' }}">💰 Budget</a>
-
-    <div class="sidebar-group-label">Tasks</div>
-    <a href="{{ url_for('habits') }}" class="{{ 'active' if request.endpoint=='habits' }}">🔁 Habits</a>
-    <a href="{{ url_for('reminders') }}" class="{{ 'active' if request.endpoint=='reminders' }}">✅ To Do</a>
-    <a href="{{ url_for('calendar_view') }}" class="{{ 'active' if request.endpoint=='calendar_view' }}">🗓️ Calendar</a>
-    <a href="{{ url_for('bucket_list') }}" class="{{ 'active' if request.endpoint=='bucket_list' }}">🎯 Bucket List</a>
-
-    <div class="sidebar-group-label">&nbsp;</div>
-    <a href="{{ url_for('settings') }}" class="{{ 'active' if request.endpoint=='settings' }}">⚙ Settings</a>
-    <a href="{{ url_for('profile') }}" class="{{ 'active' if request.endpoint=='profile' }}">👤 Profile</a>
-    <a href="{{ url_for('notifications') }}" class="{{ 'active' if request.endpoint=='notifications' }}"><span class="nav-bell-icon">🔔</span> Notifications{% if unread_notification_count %} <span class="nav-bell-count" style="position:static; display:inline-block; margin-left:4px;">{{ unread_notification_count if unread_notification_count < 100 else '99+' }}</span>{% endif %}</a>
+    {{ nav('dashboard', 'sunrise', 'Today') }}
+    {{ nav('review', 'flower-2', 'Week in review') }}
+    <div class="sidebar-group-label">Plan</div>
+    {{ nav('calendar_view', 'calendar-days', 'Calendar') }}
+    {{ nav('reminders', 'circle-check', 'To do') }}
+    {{ nav('habits', 'repeat', 'Habits') }}
+    {{ nav('bucket_list', 'mountain', 'Bucket list') }}
+    <div class="sidebar-group-label">Money and body</div>
+    {{ nav('budget', 'wallet', 'Budget') }}
+    {{ nav('health', 'heart-pulse', 'Health') }}
+    {{ nav('workouts_page', 'dumbbell', 'Workouts', ('workout_session',)) }}
+    {{ nav('nutrition', 'utensils', 'Nutrition', ('nutrition_meal',)) }}
+    <div class="sidebar-group-label">Keep</div>
+    {{ nav('notes', 'notebook-pen', 'Notes') }}
+    {{ nav('vault', 'id-card', 'ID vault') }}
+    {{ nav('passwords', 'key-round', 'Passwords') }}
+    <div class="spacer"></div>
+    {{ nav('settings', 'settings', 'Settings') }}
+    {{ nav('profile', 'user', 'Profile') }}
+    {% if user and user.is_admin %}{{ nav('admin_dashboard', 'shield', 'Admin') }}{% endif %}
   </nav>
 </aside>
 
-<main class="content">
-  {% with messages = get_flashed_messages() %}
-    {% if messages %}
-      <div class="flash">
-        {% for m in messages %}<div class="flash-msg">{{ m }}</div>{% endfor %}
+<div class="shell">
+  <header class="topbar">
+    <a href="{{ url_for('dashboard') }}" class="brand">{% include "_brand_mark.html" %}LifeHub</a>
+    <button type="button" class="search-trigger" data-cmd="search" aria-label="Find or add anything">{{ icon('search') }}<span class="label">Find or add anything</span><span class="keys"><kbd>Ctrl</kbd><kbd>K</kbd></span></button>
+    <div class="topbar-end">
+      <button type="button" class="add-btn secondary" data-cmd="add">{{ icon('plus') }}Add</button>
+      {% if user %}<button type="button" id="ai-fab" class="icon-link" aria-haspopup="dialog" aria-expanded="false" aria-controls="ai-popup" aria-label="Open assistant">{{ icon('wand-sparkles') }}<span class="label">Ask</span></button>{% endif %}
+      <a href="{{ url_for('notifications') }}" class="icon-link" aria-label="Notifications{% if unread %}, {{ unread }} unread{% endif %}">{{ icon('bell') }}{% if unread %}<span class="count">{{ unread if unread < 100 else '99+' }}</span>{% endif %}</a>
+    </div>
+  </header>
+
+  <main class="content" id="main">
+    {% if user and not user.email_verified_at %}
+      <div class="notice">
+        <span>Confirm your email. We sent a link to {{ user.email }}.</span>
+        <form method="post" action="{{ url_for('resend_verification') }}"><button type="submit" class="secondary small">Send it again</button></form>
       </div>
     {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}<div class="flash" role="status">{% for m in messages %}<div class="flash-msg">{{ m }}</div>{% endfor %}</div>{% endif %}
   {% endwith %}
+</div>
 
-  {% if user and not user.email_verified_at %}
-    <div class="flash" style="margin-bottom:16px;">
-      <div class="flash-msg" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-        <span>📧 Please verify your email address ({{ user.email }}) — check your inbox for the link.</span>
-        <form method="post" action="{{ url_for('resend_verification') }}" style="margin:0;">
-          <button type="submit" class="secondary" style="white-space:nowrap;">Resend email</button>
-        </form>
-      </div>
+<nav class="tabbar" aria-label="Main">
+  <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint == 'dashboard' }}">{{ icon('sunrise') }}Today</a>
+  <a href="{{ url_for('calendar_view') }}" class="{{ 'active' if request.endpoint == 'calendar_view' }}">{{ icon('calendar-days') }}Calendar</a>
+  <button type="button" class="tab-add" data-cmd="add" aria-label="Add something">{{ icon('plus') }}</button>
+  <a href="{{ url_for('budget') }}" class="{{ 'active' if request.endpoint == 'budget' }}">{{ icon('wallet') }}Budget</a>
+  <button type="button" id="sidebarToggle" class="{{ 'active' if request.endpoint not in ('dashboard', 'calendar_view', 'budget') }}" aria-controls="sidebar" aria-expanded="false">{{ icon('menu') }}Menu</button>
+</nav>
+
+<!-- Command bar: find or add anything. See hub.js. -->
+<div class="overlay cmd" id="cmd" hidden>
+  <div class="cmd-box" role="dialog" aria-modal="true" aria-label="Find or add anything">
+    <div class="cmd-input">
+      {{ icon('search') }}
+      <input type="text" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" aria-label="Find or add anything" autocomplete="off" autocapitalize="sentences" spellcheck="false" maxlength="300" enterkeyhint="go">
+      <button type="button" class="btn-icon" data-cmd-close aria-label="Close">{{ icon('x') }}</button>
     </div>
-  {% endif %}
+    <div class="cmd-list" id="cmd-list" role="listbox" aria-label="Results"></div>
+    <div class="cmd-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> choose</span><span><kbd>N</kbd> add from any page</span></div>
+  </div>
+</div>
+{% set cmd_pages = [
+  ('dashboard', 'sunrise', 'Today', 'dashboard home'), ('calendar_view', 'calendar-days', 'Calendar', 'month dates'),
+  ('reminders', 'circle-check', 'To do', 'tasks reminders todo'), ('habits', 'repeat', 'Habits', 'streak routine'),
+  ('budget', 'wallet', 'Budget', 'money spend expense income savings recurring'), ('review', 'flower-2', 'Week in review', 'weekly summary'),
+  ('notes', 'notebook-pen', 'Notes', 'voice photo'), ('nutrition', 'utensils', 'Nutrition', 'food meals calories'),
+  ('workouts_page', 'dumbbell', 'Workouts', 'gym lift exercise'), ('health', 'heart-pulse', 'Health', 'weight bmi body activity'),
+  ('vault', 'id-card', 'ID vault', 'documents passport licence license'), ('passwords', 'key-round', 'Passwords', 'login'),
+  ('bucket_list', 'mountain', 'Bucket list', 'goals someday'), ('notifications', 'bell', 'Notifications', 'alerts'),
+  ('settings', 'settings', 'Settings', 'theme dark light currency timezone telegram backup export'), ('profile', 'user', 'Profile', 'account password 2fa log out delete')] %}
+<script type="application/json" id="cmd-pages">[{% for e, i, t, w in cmd_pages %}{"url": {{ url_for(e) | tojson }}, "icon": {{ i | tojson }}, "title": {{ t | tojson }}, "words": {{ w | tojson }}}{{ ',' if not loop.last }}{% endfor %}]</script>
 
-  {% block content %}{% endblock %}
-
-  <footer class="app-footer">
-    <div class="app-footer-grid">
-      <div class="app-footer-col app-footer-brand-col">
-        <a href="{{ url_for('dashboard') }}" class="app-footer-brand">
-          <span class="app-footer-spark" aria-hidden="true">✦</span> LIFEHUB
-        </a>
-        <p class="app-footer-tagline">A personal life-management console — health, vault, budget, and tasks kept in one place.</p>
-      </div>
-      <div class="app-footer-col">
-        <span class="app-footer-col-title">Navigate</span>
-        <a href="{{ url_for('dashboard') }}">Dashboard</a>
-        <a href="{{ url_for('health') }}">Health</a>
-        <a href="{{ url_for('budget') }}">Budget</a>
-        <a href="{{ url_for('calendar_view') }}">Calendar</a>
-      </div>
-      <div class="app-footer-col">
-        <span class="app-footer-col-title">Account</span>
-        <a href="{{ url_for('profile') }}">Profile</a>
-        <a href="{{ url_for('settings') }}">Settings</a>
-        <a href="{{ url_for('notifications') }}">Notifications</a>
-        <a href="{{ url_for('notes') }}">Notes</a>
-      </div>
-      <div class="app-footer-col">
-        <span class="app-footer-col-title">Info</span>
-        <span>Addis Ababa, Ethiopia</span>
-        <a href="mailto:zemexasma@gmail.com">zemexasma@gmail.com</a>
-        <span>Built solo by Zemen</span>
-      </div>
-    </div>
-    <div class="app-footer-bottom">
-      <span>© {{ current_year }} LifeHub. All rights reserved.</span>
-      <span class="app-footer-sep" aria-hidden="true">·</span>
-      <span>Built for one person's actual daily life.</span>
-    </div>
-  </footer>
-</main>
-
-<!-- Shared delete/destructive-action confirmation modal. Any form with a
-     data-confirm="..." attribute uses this instead of the native browser
-     confirm() popup — see app.js. One instance, used by every page, so the
-     confirmation always looks and behaves the same everywhere. -->
+<!-- Shared confirmation dialog for any form with data-confirm. See app.js. -->
 <div id="confirm-modal-overlay" class="confirm-modal-overlay" style="display:none;">
-  <div class="confirm-modal-box" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+  <div class="confirm-modal-box" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-sub">
     <p id="confirm-modal-title"></p>
     <p id="confirm-modal-sub" class="muted confirm-modal-sub">This can't be undone.</p>
     <div class="confirm-modal-actions">
@@ -209,55 +112,39 @@
 </div>
 
 {% if user %}
-<!-- Floating AI assistant. Replaces the old "AI" nav dropdown (Quick Add /
-     Ask were separate pages) with a single popup available from anywhere
-     in the app — see the #ai-fab / #ai-popup handling in app.js. -->
-<script nonce="{{ csp_nonce() }}">window.LIFEHUB_AI_AVAILABLE = {{ 'true' if ai_available else 'false' }};</script>
-<button type="button" id="ai-fab" aria-haspopup="dialog" aria-expanded="false" aria-controls="ai-popup" aria-label="Open AI assistant">
-  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <path d="M12 3l1.8 4.6L18 9.4l-4.2 1.8L12 16l-1.8-4.8L6 9.4l4.2-1.8L12 3z" fill="currentColor"/>
-    <path d="M18.5 14l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z" fill="currentColor"/>
-  </svg>
-</button>
-
-<div id="ai-popup" class="ai-popup" role="dialog" aria-modal="false" aria-label="AI assistant" hidden>
+<!-- Assistant (Ask / Quick add). See the popup section of app.js. -->
+<div id="ai-popup" class="ai-popup" role="dialog" aria-modal="false" aria-label="Assistant" hidden>
   <div class="ai-popup-header">
     <div class="ai-popup-tabs" role="tablist">
       <button type="button" class="ai-tab active" data-tab="ask" role="tab" aria-selected="true">Ask</button>
-      <button type="button" class="ai-tab" data-tab="quick-add" role="tab" aria-selected="false">Quick Add</button>
+      <button type="button" class="ai-tab" data-tab="quick-add" role="tab" aria-selected="false">Quick add</button>
     </div>
-    <button type="button" id="ai-popup-close" aria-label="Close AI assistant">✕</button>
+    <button type="button" id="ai-popup-close" class="btn-icon" aria-label="Close assistant">{{ icon('x') }}</button>
   </div>
-
   <div class="ai-popup-body">
     {% if not ai_available %}
-      <p class="muted ai-popup-empty">⚠️ AI isn't set up on this server yet — an admin needs to configure it.</p>
+      <p class="muted ai-popup-empty">The assistant isn't set up on this server yet. An admin needs to add an AI key. The Add button understands plain sentences without it.</p>
     {% else %}
       <div class="ai-pane" data-pane="ask">
-        <div class="ai-thread" id="ai-ask-thread">
-          <div class="ai-msg ai-msg-bot">
-            Ask me about your budget, habits, to-dos, nutrition, or weight — nothing from Notes, Passwords, or the ID Vault is shared with me.
-          </div>
+        <div class="ai-thread" id="ai-ask-thread" aria-live="polite">
+          <div class="ai-msg ai-msg-bot">Ask about your budget, habits, to-dos, meals or weight. Your notes, passwords and ID vault are never shared with me.</div>
         </div>
         <div class="ai-mic-status" id="ai-ask-mic-status"></div>
         <form id="ai-ask-form" class="ai-input-row">
-          <textarea id="ai-ask-input" rows="1" placeholder="e.g. how much have I spent on food this month?" required></textarea>
-          <button type="button" class="ai-mic-btn" id="ai-ask-mic" aria-label="Record voice input" title="Record voice input">🎤</button>
-          <button type="submit" class="btn-icon" aria-label="Send">➤</button>
+          <textarea id="ai-ask-input" rows="1" aria-label="Your question" placeholder="How much have I spent on food this month?" required></textarea>
+          <button type="button" class="ai-mic-btn secondary" id="ai-ask-mic" aria-label="Record voice input" title="Record voice input">{{ icon('mic') }}</button>
+          <button type="submit" aria-label="Send">{{ icon('send') }}</button>
         </form>
       </div>
-
       <div class="ai-pane" data-pane="quick-add" hidden>
-        <div class="ai-thread" id="ai-qa-thread">
-          <div class="ai-msg ai-msg-bot">
-            Type a sentence and it'll land in the right place — a transaction, a logged meal, a reminder, or a to-do. Try "spent 350 on groceries" or "remind me to renew my passport on October 3rd".
-          </div>
+        <div class="ai-thread" id="ai-qa-thread" aria-live="polite">
+          <div class="ai-msg ai-msg-bot">Tell me several things at once and I'll file each one, like "had shiro for lunch, cost me 180, and remind me to renew my passport on 3 October".</div>
         </div>
         <div class="ai-mic-status" id="ai-qa-mic-status"></div>
         <form id="ai-qa-form" class="ai-input-row">
-          <textarea id="ai-qa-input" rows="1" placeholder="Type it however you'd say it..." required></textarea>
-          <button type="button" class="ai-mic-btn" id="ai-qa-mic" aria-label="Record voice input" title="Record voice input">🎤</button>
-          <button type="submit" class="btn-icon" aria-label="Send">➤</button>
+          <textarea id="ai-qa-input" rows="1" aria-label="What to add" placeholder="Say it however you'd say it" required></textarea>
+          <button type="button" class="ai-mic-btn secondary" id="ai-qa-mic" aria-label="Record voice input" title="Record voice input">{{ icon('mic') }}</button>
+          <button type="submit" aria-label="Send">{{ icon('send') }}</button>
         </form>
       </div>
     {% endif %}
@@ -266,6 +153,7 @@
 {% endif %}
 
 <script src="{{ url_for('static', filename='app.js') }}?v={{ asset_version }}"></script>
+<script src="{{ url_for('static', filename='hub.js') }}?v={{ asset_version }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

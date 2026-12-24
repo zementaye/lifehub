@@ -1,0 +1,26 @@
+<script nonce="{{ csp_nonce() }}">
+// Forms that already hold saved values open read-only with an Edit button.
+// Edit unlocks the fields and turns the button into Save.
+document.querySelectorAll('.settings-form').forEach((form) => {
+  const btn = form.querySelector('.settings-save-btn');
+  const fields = form.querySelectorAll('.settings-fields input, .settings-fields select');
+  if (!btn || !Array.from(fields).some((el) => String(el.value || '').trim() !== '')) return;
+  function set(locked) {
+    fields.forEach((el) => {
+      if (el.tagName === 'SELECT') el.classList.toggle('settings-locked-field', locked);
+      el.toggleAttribute('readonly', locked && el.tagName !== 'SELECT');
+      if (locked) el.setAttribute('tabindex', '-1'); else el.removeAttribute('tabindex');
+    });
+    btn.textContent = locked ? 'Edit' : 'Save';
+    btn.classList.toggle('secondary', locked);
+    btn.type = locked ? 'button' : 'submit';
+  }
+  btn.addEventListener('click', (e) => {
+    if (btn.type !== 'button') return;
+    e.preventDefault();
+    set(false);
+    fields[0].focus();
+  });
+  set(true);
+});
+</script>

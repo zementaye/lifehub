@@ -1,249 +1,38 @@
-/* Admin console shell — deliberately NOT the same chrome as the rest of
-   the app (no top nav-groups, no light/dark toggle, no palette). Always
-   dark (uses :root's default dark variables from style.css — never sets
-   data-theme="light"), fixed left sidebar, distinct "ops console" feel. */
-
-.admin-shell {
-  display: flex;
-  min-height: 100vh;
-  background:
-    radial-gradient(circle at 15% 0%, color-mix(in srgb, var(--danger) 10%, transparent) 0%, transparent 45%),
-    var(--bg);
+/* Admin console: always dark, its own sidebar, no search or capture. */
+.admin-sidebar { position: fixed; inset: 0 auto 0 0; width: var(--sidebar); z-index: 40; display: flex; flex-direction: column; padding: 20px 12px 12px; border-right: 1px solid var(--border); background: var(--bg); }
+.admin-brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 20px; color: var(--ink); text-decoration: none; font-size: 17px; font-weight: 600; font-stretch: 115%; }
+.admin-nav { display: flex; flex-direction: column; gap: 2px; }
+.admin-nav a, .admin-sidebar-foot a, .admin-sidebar-foot button, .admin-mobile-account-panel a, .admin-mobile-account-panel button {
+  display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 36px; padding: 0 10px; border-radius: var(--radius-s); background: none; border: 0; color: var(--ink-2); font: 500 14.5px var(--font); text-decoration: none; cursor: pointer;
 }
-
-.admin-sidebar {
-  width: 232px;
-  flex-shrink: 0;
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  background: var(--surface-raised);
-  border-right: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  padding: 22px 16px;
-  z-index: 20;
-}
-
-.admin-brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  font-size: 0.95rem;
-  color: var(--ink);
-  padding: 4px 8px 18px;
-  text-decoration: none;
-}
-.admin-brand .dot {
-  width: 9px; height: 9px; border-radius: 50%;
-  background: var(--danger);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--danger) 70%, transparent);
-}
-
-.admin-nav-label {
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-  padding: 14px 10px 6px;
-}
-
-.admin-nav a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
-  border-radius: 8px;
-  color: var(--muted);
-  text-decoration: none;
-  font-size: 0.9rem;
-  font-weight: 500;
-  border-left: 2px solid transparent;
-}
-.admin-nav a:hover { color: var(--ink); background: var(--surface); }
-.admin-nav a.active {
-  color: var(--ink);
-  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
-  border-left: 2px solid var(--danger);
-}
-
-.admin-sidebar-foot {
-  margin-top: auto;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.admin-sidebar-foot .admin-user-email {
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  color: var(--muted);
-  padding: 0 10px;
-  overflow-wrap: anywhere;
-}
-.admin-sidebar-foot a, .admin-sidebar-foot button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 8px 10px;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  color: var(--muted);
-  text-decoration: none;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-family: var(--font-body);
-}
-.admin-sidebar-foot a:hover, .admin-sidebar-foot button:hover { color: var(--ink); background: var(--surface); }
-
-.admin-main {
-  margin-left: 232px;
-  flex: 1;
-  min-width: 0;
-  padding: 28px 36px 60px;
-}
-
-.admin-topbar {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 22px;
-}
+.admin-nav a .ico { color: var(--muted); }
+.admin-nav a:hover, .admin-sidebar-foot a:hover, .admin-sidebar-foot button:hover, .admin-mobile-account-panel a:hover, .admin-mobile-account-panel button:hover { background: var(--hover); color: var(--ink); }
+.admin-nav a.active { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--border); }
+.admin-nav a.active .ico { color: var(--brand-text); }
+.admin-sidebar-foot { margin-top: auto; }
+.admin-user-email { padding: 8px 10px; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
+.admin-main { margin-left: var(--sidebar); padding: 32px 32px 72px; max-width: 1280px; }
+.admin-main > * + * { margin-top: 20px !important; }
 .admin-topbar h1 { margin: 0; }
-.admin-badge {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  color: var(--danger);
-  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
-  border-radius: 999px;
-  padding: 3px 10px;
-  text-transform: uppercase;
-}
-
-.admin-chart-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-  gap: var(--gap-sub);
-  margin-top: var(--gap-section);
-}
+.admin-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px; }
 .admin-chart-grid .card canvas { max-height: 260px; }
-
-/* .card has overflow:hidden sitewide (style.css, for its decorative
-   corner-bracket/scan-line effect), so a table sitting directly inside a
-   card can't scroll horizontally when it's wider than the viewport — it
-   just gets sliced off at the card's edge instead. This inner wrapper
-   gives the table its own scroll box, leaving the card's overflow alone. */
-.table-scroll {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-/* Let the table size to its content and overflow the scroll box, rather
-   than squeezing to 100% of a narrow viewport (which is what was making
-   dates wrap to two lines and other columns crush together). */
+.admin-user-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 12px 0; text-align: left; }
+.admin-edit-row td { height: auto !important; }
 .table-scroll .table { width: max-content; min-width: 100%; }
-
-/* Hidden on desktop — the full .admin-sidebar-foot already covers this.
-   Only shown (as a dropdown) once that footer gets collapsed away below. */
 .admin-mobile-account { display: none; }
 
 @media (max-width: 860px) {
-  .admin-sidebar {
-    position: static;
-    width: auto;
-    flex-direction: row;
-    align-items: center;
-    padding: 12px;
-  }
-  /* Horizontal scroll lives here, NOT on .admin-sidebar itself. Setting
-     overflow-x on the sidebar bar forces the browser to also clip
-     overflow-y (per spec, an axis can't stay "visible" once the other
-     axis is non-visible) — that turned the whole bar into its own scroll
-     container and trapped the account dropdown inside it, stuck up near
-     the top and unreachable. Scoping the scroll to just the nav links
-     keeps the sidebar bar itself unclipped so the dropdown can render
-     normally below it. */
+  .admin-sidebar { position: sticky; top: 0; inset: auto; width: auto; flex-direction: row; align-items: center; gap: 8px; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--border); }
+  .admin-brand { padding: 0; font-size: 0; gap: 0; }
   .admin-nav-scroll { overflow-x: auto; min-width: 0; }
-  .admin-nav { display: flex; flex-direction: row; gap: 4px; }
-  .admin-nav-label { display: none; }
+  .admin-nav { flex-direction: row; }
+  .admin-nav a { min-height: 44px; width: auto; white-space: nowrap; }
+  .admin-nav a .ico { display: none; }
   .admin-sidebar-foot { display: none; }
-  .admin-main { margin-left: 0; padding: 20px; }
-  .admin-shell { flex-direction: column; }
-
-  /* Account menu: user email / back-to-app / log-out, reachable via a
-     small avatar button pinned to the end of the collapsed nav row. */
-  .admin-mobile-account {
-    display: block;
-    margin-left: auto;
-    position: relative;
-    flex-shrink: 0;
-  }
-  .admin-mobile-account summary {
-    list-style: none;
-    cursor: pointer;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--ink);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
-    font-weight: 600;
-  }
+  .admin-main { margin-left: 0; padding: 20px 16px 48px; }
+  .admin-mobile-account { display: block; margin-left: auto; position: relative; flex: none; }
+  .admin-mobile-account summary { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-raised); border: 1px solid var(--border); font-weight: 600; cursor: pointer; list-style: none; }
   .admin-mobile-account summary::-webkit-details-marker { display: none; }
-  .admin-mobile-account summary::marker { content: ''; }
-  .admin-mobile-account[open] summary { background: var(--surface-raised); border-color: var(--danger); }
-  .admin-mobile-account-panel {
-    position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
-    min-width: 200px;
-    background: var(--surface-raised);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-    z-index: 30;
-  }
-  .admin-mobile-account-panel .admin-user-email {
-    font-family: var(--font-mono);
-    font-size: 0.76rem;
-    color: var(--muted);
-    padding: 0 6px 6px;
-    border-bottom: 1px solid var(--border);
-    overflow-wrap: anywhere;
-  }
-  .admin-mobile-account-panel a,
-  .admin-mobile-account-panel button {
-    display: block;
-    width: 100%;
-    text-align: left;
-    padding: 8px 6px;
-    border-radius: 8px;
-    font-size: 0.85rem;
-    color: var(--muted);
-    text-decoration: none;
-    background: none;
-    border: none;
-    cursor: pointer;
-    font-family: var(--font-body);
-  }
-  .admin-mobile-account-panel a:hover,
-  .admin-mobile-account-panel button:hover { color: var(--ink); background: var(--surface); }
+  .admin-mobile-account-panel { position: absolute; top: calc(100% + 8px); right: 0; width: 240px; padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); z-index: 60; }
+  .admin-mobile-account-panel a, .admin-mobile-account-panel button { min-height: 44px; }
 }

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+{% include "_head.html" %}
+<title>{% block title %}LifeHub{% endblock %}</title>
+<meta name="description" content="{% block meta_description %}Your LifeHub account.{% endblock %}">
+<meta name="robots" content="noindex, nofollow">
+</head>
+<body class="auth-page">
+<div class="scene auth-scene" data-phase="{% block phase %}day{% endblock %}">
+  <a href="{{ url_for('home') }}" class="brand" style="margin-top:24px">{% include "_brand_mark.html" %}LifeHub</a>
+  <div class="disc" style="left:72%;top:34%"></div>
+  {% include "_hills.html" %}
+  {% block flowers %}{% for f in scene_flowers %}{% include "_flower.html" %}{% endfor %}{% endblock %}
+</div>
+<main class="auth-wrap">
+  <h1>{% block heading %}{% endblock %}</h1>
+  {% block intro %}{% endblock %}
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}<div class="flash" role="alert">{% for m in messages %}<div class="flash-msg">{{ m }}</div>{% endfor %}</div>{% endif %}
+  {% endwith %}
+  {% block form %}{% endblock %}
+  <div class="auth-links">{% block links %}{% endblock %}</div>
+</main>
+<script nonce="{{ csp_nonce() }}">
+  (function () {
+    var form = document.querySelector('.auth-form');
+    if (!form) return;
+    form.addEventListener('submit', function () {
+      var btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      btn.textContent = btn.dataset.busy;
+    });
+    // Coming back with the Back button shouldn't leave a dead button.
+    window.addEventListener('pageshow', function () { form.querySelector('button[type="submit"]').disabled = false; });
+  })();
+</script>
+</body>
+</html>

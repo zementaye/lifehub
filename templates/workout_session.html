@@ -1,86 +1,53 @@
 {% extends "base.html" %}
-{% block title %}Workout — {{ session.date }} — Life Hub{% endblock %}
-{% block meta_description %}Log exercises and sets for a gym session in Life Hub.{% endblock %}
+{% from "_macros.html" import delete_btn with context %}
+{% block title %}Workout, {{ session.date }} | LifeHub{% endblock %}
+{% block meta_description %}Exercises and sets for one gym session.{% endblock %}
 {% block content %}
+<div class="page-head"><div>
+  <a class="back-link" href="{{ url_for('workouts_page') }}">{{ icon('arrow-left', 's') }}Workouts</a>
+  <h1>Workout</h1><p>{{ session.date | nicedate }}{% if session.duration_minutes %}, {{ session.duration_minutes }} min{% endif %}</p>
+</div></div>
 
-<div class="workout-session-header">
-  <div>
-    <h1 style="margin-bottom:4px;">🏋️ Workout</h1>
-    <p class="muted"><a href="{{ url_for('workouts_page') }}">← Back to Workouts</a></p>
-  </div>
-  <form method="post" action="{{ url_for('update_session_meta', session_id=session.id) }}" class="card workout-session-meta-form">
-    <label>📅 Date <input type="date" name="date" value="{{ session.date }}"></label>
-    <label>⏱️ Duration (min) <input type="number" name="duration_minutes" min="0" max="1440" value="{{ session.duration_minutes or '' }}" placeholder="e.g. 60"></label>
-    <label>📝 Notes <input type="text" name="notes" value="{{ session.notes or '' }}" placeholder="optional"></label>
-    <button type="submit">Save</button>
-  </form>
-</div>
-
-<div class="grid">
-  {% for item in exercises %}
-    {% set ex = item.exercise %}
-    <div class="card wide exercise-card">
-      <div class="exercise-card-header">
-        <h3>{{ ex.name }}</h3>
-        <div style="display:flex; align-items:center; gap:12px;">
-          {% if item.sets %}<span class="exercise-set-count">{{ item.sets | length }} set{{ '' if item.sets | length == 1 else 's' }}</span>{% endif %}
-          <form method="post" action="{{ url_for('delete_workout_exercise', exercise_id=ex.id) }}"
-                data-confirm="Delete {{ ex.name }} and all its sets?">
-            <button class="btn-icon" title="Delete exercise">🗑️</button>
-          </form>
-        </div>
-      </div>
-
-      {% if item.sets %}
-        <div class="table-scroll">
-        <table class="table">
-          <thead><tr><th>Set</th><th>Weight (kg)</th><th>Reps</th><th></th><th></th></tr></thead>
-          <tbody>
-          {% for s in item.sets %}
-            <tr>
-              <td>{{ s.display_number }}</td>
-              <td>{{ s.weight_kg }}</td>
-              <td>{{ s.reps }}</td>
-              <td>
-                {% if s.is_pr %}<span class="pr-badge">🏆 PR</span>{% endif %}
-                {% if s.is_drop_set %}<span class="muted drop-set-tag">drop set</span>{% endif %}
-              </td>
-              <td>
-                <form method="post" action="{{ url_for('delete_workout_set', set_id=s.id) }}">
-                  <button class="btn-icon" title="Delete set">🗑️</button>
-                </form>
-              </td>
-            </tr>
-          {% endfor %}
-          </tbody>
-        </table>
-        </div>
-      {% else %}
-        <p class="muted">No sets logged yet.</p>
-      {% endif %}
-
-      <form method="post" action="{{ url_for('add_workout_set', exercise_id=ex.id) }}" class="inline-form add-set-form">
-        <label>Weight (kg) <input type="number" step="0.5" min="0" name="weight_kg" required></label>
-        <label>Reps <input type="number" min="1" name="reps" required></label>
-        <label class="checkbox-label">
-          <input type="checkbox" name="is_drop_set" value="1">
-          Drop set
+<div class="cols">
+  <div class="stack">
+    {% for item in exercises %}{% set ex = item.exercise %}{% set last = item.sets[-1] if item.sets else none %}
+      <section class="card exercise-card">
+        <div class="card-head"><h2>{{ ex.name }}</h2><span style="display:flex;align-items:center;gap:4px">{% if item.sets %}<span class="muted">{{ item.sets | length }} set{{ '' if item.sets | length == 1 else 's' }}</span>{% endif %}{{ delete_btn(url_for('delete_workout_exercise', exercise_id=ex.id), 'Delete ' ~ ex.name ~ ' and all its sets?', 'Delete exercise') }}</span></div>
+        {% if item.sets %}
+          <div class="table-scroll"><table class="table">
+            <thead><tr><th>Set</th><th>Weight</th><th>Reps</th><th></th><th><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody>{% for s in item.sets %}<tr><td>{{ s.display_number }}</td><td>{{ '%g' | format(s.weight_kg) }} kg</td><td>{{ s.reps }}</td>
+              <td>{% if s.is_pr %}<span class="pr-badge">{{ icon('trophy', 's') }}Record</span>{% endif %}{% if s.is_drop_set %} <span class="drop-set-tag">Drop set</span>{% endif %}</td>
+              <td><form method="post" action="{{ url_for('delete_workout_set', set_id=s.id) }}"><button class="btn-icon" title="Delete set" aria-label="Delete set {{ s.display_number }}">{{ icon('trash-2') }}</button></form></td></tr>{% endfor %}</tbody>
+          </table></div>
+        {% endif %}
+        <form method="post" action="{{ url_for('add_workout_set', exercise_id=ex.id) }}" class="inline-form add-set-form">
+          <label>Weight in kg <span class="stepper"><button type="button" class="secondary" data-step="weight_kg:-2.5" aria-label="2.5 kg less">−</button><input type="number" step="0.5" min="0" name="weight_kg" inputmode="decimal" value="{{ '%g' | format(last.weight_kg) if last }}" required><button type="button" class="secondary" data-step="weight_kg:2.5" aria-label="2.5 kg more">+</button></span></label>
+          <label>Reps <span class="stepper"><button type="button" class="secondary" data-step="reps:-1" aria-label="One rep less">−</button><input type="number" min="1" name="reps" inputmode="numeric" value="{{ last.reps if last }}" required><button type="button" class="secondary" data-step="reps:1" aria-label="One rep more">+</button></span></label>
+          <label class="checkbox-label"><input type="checkbox" name="is_drop_set" value="1">Drop set</label>
+          <button type="submit">Add set</button>
+        </form>
+      </section>
+    {% endfor %}
+    <section class="card add-exercise-card">
+      <form method="post" action="{{ url_for('add_workout_exercise', session_id=session.id) }}" class="inline-form">
+        <label class="autocomplete-wrap grow">{{ 'Next exercise' if exercises else 'First exercise' }}
+          <input type="text" name="name" id="exercise-name-input" placeholder="Bench Press" required {{ 'autofocus' if not exercises }} autocomplete="off">
+          <div class="autocomplete-list" id="exercise-suggestions" hidden></div>
         </label>
-        <button type="submit">Add Set</button>
+        <button type="submit" class="{{ 'secondary' if exercises }}">Add exercise</button>
       </form>
-    </div>
-  {% endfor %}
-
-  <div class="card add-exercise-card">
-    <h3>+ Add Exercise</h3>
-    <form method="post" action="{{ url_for('add_workout_exercise', session_id=session.id) }}" class="inline-form">
-      <label class="autocomplete-wrap">Name
-        <input type="text" name="name" id="exercise-name-input" placeholder="e.g. Bench Press" required autofocus autocomplete="off">
-        <div class="autocomplete-list" id="exercise-suggestions" hidden></div>
-      </label>
-      <button type="submit">Add</button>
-    </form>
+    </section>
   </div>
+  <section class="card">
+    <h2>{{ 'Details' if session.duration_minutes else 'Finish' }}</h2>
+    <form method="post" action="{{ url_for('update_session_meta', session_id=session.id) }}" class="inline-form">
+      <label class="wide-field">Minutes <input type="number" name="duration_minutes" min="0" max="1440" inputmode="numeric" value="{{ session.duration_minutes or '' }}" placeholder="60"></label>
+      <label class="wide-field">Date <input type="date" name="date" value="{{ session.date }}"></label>
+      <label class="wide-field"><span>Notes <span class="optional">(optional)</span></span> <input type="text" name="notes" value="{{ session.notes or '' }}"></label>
+      <button type="submit" class="secondary">{{ 'Save details' if session.duration_minutes else 'Save and finish' }}</button>
+    </form>
+  </section>
 </div>
 {% endblock %}
 

@@ -16,16 +16,16 @@
       <tr>
         <td>{{ u.email }}{% if u.id == user.id %} <span class="muted">(you)</span>{% endif %}</td>
         <td>
-          {% if u.is_admin %}<span class="bmi-tag bmi-normal">Admin</span>{% else %}<span class="muted">User</span>{% endif %}
+          {% if u.is_admin %}<span class="tag">Admin</span>{% else %}<span class="muted">User</span>{% endif %}
         </td>
         <td>
-          {% if u.disabled_at %}<span class="bmi-tag bmi-obese" title="{{ u.last_suspend_reason or 'No reason given' }}">Suspended</span>{% else %}<span class="muted">Active</span>{% endif %}
+          {% if u.disabled_at %}<span class="tag late" title="{{ u.last_suspend_reason or 'No reason given' }}">Suspended</span>{% else %}<span class="muted">Active</span>{% endif %}
         </td>
-        <td>{{ '✅' if u.email_verified_at else '—' }}</td>
+        <td>{{ 'Yes' if u.email_verified_at else 'No' }}</td>
         <td>{{ u.record_count }}</td>
         <td class="muted">{{ u.created_at | fmtdate }}</td>
         <td>
-          <button type="button" class="secondary admin-edit-toggle" style="white-space:nowrap;">Edit</button>
+          <button type="button" class="secondary small admin-edit-toggle">Edit</button>
         </td>
       </tr>
       <tr class="admin-edit-row" style="display:none;">

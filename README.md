@@ -26,6 +26,11 @@ that needs to reach you (reminders, unfinished habits).
 > only you can see your data. `APP_ACCESS_TOKEN` was an old stopgap from before login existed
 > and is no longer needed; see "Locking it down" below if you still want an extra layer.
 
+- **Add** — press N or the Add button and type a sentence ("350 lunch", "call Hana tomorrow"). No AI key needed
+- **Week in review** — habits, spending, food and movement for any week on one page
+
+Design rules and building blocks are in `DESIGN.md`.
+
 ## 1. Local setup
 
 ```bash

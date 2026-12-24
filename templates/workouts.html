@@ -1,99 +1,48 @@
 {% extends "base.html" %}
-{% block title %}Workouts — Life Hub{% endblock %}
-{% block meta_description %}Start and track gym workouts, exercises, sets, and PRs in Life Hub.{% endblock %}
+{% from "_macros.html" import delete_btn with context %}
+{% block title %}Workouts | LifeHub{% endblock %}
+{% block meta_description %}Gym sessions with exercises, sets and personal records.{% endblock %}
 {% block content %}
-<h1>Workouts</h1>
-
-<div class="card wide workout-hero">
-  <div class="workout-hero-copy">
-    <h3>Ready to lift?</h3>
-    <p class="muted">Starts a session for today — add exercises and sets as you go, no setup needed.</p>
-  </div>
-  <form method="post" action="{{ url_for('start_workout') }}">
-    <button type="submit" class="workout-start-btn">🏋️ Start Workout</button>
-  </form>
+<div class="page-head">
+  <div><h1>Workouts</h1><p>{{ workouts_this_month }} this month</p></div>
+  <form method="post" action="{{ url_for('start_workout') }}" class="page-actions"><button type="submit">{{ icon('dumbbell') }}Start workout</button></form>
 </div>
 
-<div class="card wide">
-  <div class="stat-row">
-    <div class="stat"><span class="stat-value">{{ workouts_this_month }}</span><span class="stat-label">This month</span></div>
-    <div class="stat"><span class="stat-value">{{ total_workouts }}</span><span class="stat-label">Total logged</span></div>
-  </div>
-</div>
-
-<div class="card wide">
-  <h3>Weekly Activity</h3>
+<section class="card">
   <div class="week-nav-bar">
-    <a href="{{ url_for('workouts_page', week_offset=week_offset - 1) }}" class="week-nav-edge-btn" data-icon="‹" id="week-nav-prev">‹ Prev Week</a>
-    <div class="week-nav-center">
-      <span class="week-nav-range" id="week-nav-range">{{ week_label }}</span>
-      <a href="{{ url_for('workouts_page') }}" class="week-nav-today" id="week-nav-today" {{ 'hidden' if week_offset == 0 }}>Jump to today</a>
-    </div>
-    <a href="{{ url_for('workouts_page', week_offset=week_offset + 1) }}" class="week-nav-edge-btn {{ 'disabled' if week_offset >= 0 }}" data-icon="›" id="week-nav-next">Next Week ›</a>
+    <a href="{{ url_for('workouts_page', week_offset=week_offset - 1) }}" class="btn quiet week-nav-edge-btn" id="week-nav-prev" aria-label="Previous week">{{ icon('chevron-left') }}</a>
+    <div class="week-nav-center"><span class="week-nav-range" id="week-nav-range">{{ week_label }}</span><a href="{{ url_for('workouts_page') }}" class="week-nav-today" id="week-nav-today" {{ 'hidden' if week_offset == 0 }}>Back to this week</a></div>
+    <a href="{{ url_for('workouts_page', week_offset=week_offset + 1) }}" class="btn quiet week-nav-edge-btn {{ 'disabled' if week_offset >= 0 }}" id="week-nav-next" aria-label="Next week">{{ icon('chevron-right') }}</a>
   </div>
   <div class="weekly-chart" id="weekly-chart" data-today="{{ today }}" data-offset="{{ week_offset }}">
     {% for d in day_buckets %}
-      <div class="weekly-chart-col {{ 'current' if d.is_today }}">
-        <span class="weekly-chart-count">{{ d.count }}</span>
-        <div class="weekly-chart-bar-track">
-          <div class="weekly-chart-bar" style="height: {{ ((d.count / max_day_count * 100) if max_day_count else 0) | round(1) }}%;"
-               title="{{ d.count }} workout{{ '' if d.count == 1 else 's' }} — {{ d.day_name }} {{ d.month }} {{ d.day_num }}"></div>
-        </div>
-        <span class="weekly-chart-label">{{ d.day_name }}<br>{{ d.month }} {{ d.day_num }}</span>
-      </div>
+      <div class="weekly-chart-col {{ 'current' if d.is_today }}"><span class="weekly-chart-count">{{ d.count }}</span><div class="weekly-chart-bar-track"><div class="weekly-chart-bar" style="height: {{ ((d.count / max_day_count * 100) if max_day_count else 0) | round(1) }}%;" title="{{ d.count }} workout{{ '' if d.count == 1 else 's' }}, {{ d.day_name | capitalize }} {{ d.month }} {{ d.day_num }}"></div></div><span class="weekly-chart-label">{{ d.day_name | capitalize }}<br>{{ d.month }} {{ d.day_num }}</span></div>
     {% endfor %}
   </div>
-</div>
+</section>
 <script type="application/json" id="daily-counts-data">{{ daily_counts | tojson }}</script>
 
-<div class="card wide">
-  <h3>Recent Workouts</h3>
+<section class="card">
+  <div class="card-head"><h2>Recent workouts</h2><span class="muted">{{ total_workouts }} logged</span></div>
   {% if sessions %}
-    <div class="table-scroll">
-    <table class="table">
-      <thead><tr><th>Date</th><th>Status</th><th>Exercises</th><th>Sets</th><th>PRs</th><th></th></tr></thead>
-      <tbody>
-      {% for item in sessions %}
-        {% set s = item.row %}
+    <div class="table-scroll"><table class="table">
+      <thead><tr><th>Date</th><th>Time</th><th>Exercises</th><th>Sets</th><th>Records</th><th><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>{% for item in sessions %}{% set s = item.row %}
         <tr>
-          <td><a href="{{ url_for('workout_session', session_id=s.id) }}" title="{{ s.date }}">{{ item.display_date }}</a></td>
-          <td>
-            {% if s.duration_minutes %}
-              {{ s.duration_minutes }} min
-            {% elif s.date < today %}
-              <span class="muted">Logged</span>
-            {% else %}
-              <span class="workout-chip in-progress">in progress</span>
-            {% endif %}
-          </td>
-          <td>{{ item.exercise_count }}</td>
-          <td>{{ item.set_count }}</td>
-          <td>{% if item.pr_count %}<span class="pr-badge">🏆 {{ item.pr_count }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-          <td>
-            <form method="post" action="{{ url_for('delete_session', session_id=s.id) }}" data-confirm="Delete this workout from {{ s.date }} and all its exercises/sets?">
-              <button class="btn-icon" title="Delete workout">🗑️</button>
-            </form>
-          </td>
+          <td><a href="{{ url_for('workout_session', session_id=s.id) }}">{{ item.display_date | nicedate }}</a></td>
+          <td>{% if s.duration_minutes %}{{ s.duration_minutes }} min{% elif s.date < today %}<span class="muted">Not set</span>{% else %}<span class="workout-chip in-progress">In progress</span>{% endif %}</td>
+          <td>{{ item.exercise_count }}</td><td>{{ item.set_count }}</td>
+          <td>{% if item.pr_count %}<span class="pr-badge">{{ icon('trophy', 's') }}{{ item.pr_count }}</span>{% endif %}</td>
+          <td>{{ delete_btn(url_for('delete_session', session_id=s.id), 'Delete the workout from ' ~ s.date ~ ' with all its sets?', 'Delete workout') }}</td>
         </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    </div>
-  {% else %}
-    <div class="workout-empty">
-      <p class="muted">No workouts logged yet — hit "Start Workout" above to log your first one.</p>
-    </div>
-  {% endif %}
+      {% endfor %}</tbody>
+    </table></div>
+  {% else %}<p class="muted">No workouts yet. Start one and add exercises as you go.</p>{% endif %}
   {% if hidden_empty_count %}
-    <div class="empty-sessions-note">
-      <span class="muted">{{ hidden_empty_count }} abandoned session{{ '' if hidden_empty_count == 1 else 's' }} hidden (started, nothing logged)</span>
-      <form method="post" action="{{ url_for('clear_empty_workouts') }}"
-            data-confirm="Permanently delete {{ hidden_empty_count }} empty session{{ '' if hidden_empty_count == 1 else 's' }}?">
-        <button type="submit">Clear them</button>
-      </form>
-    </div>
+    <div class="empty-sessions-note"><span class="muted">{{ hidden_empty_count }} started with nothing logged, hidden</span>
+      <form method="post" action="{{ url_for('clear_empty_workouts') }}" data-confirm="Delete {{ hidden_empty_count }} empty workout{{ '' if hidden_empty_count == 1 else 's' }}?"><button type="submit" class="secondary small">Clear</button></form></div>
   {% endif %}
-</div>
+</section>
 {% endblock %}
 
 {% block scripts %}
@@ -110,7 +59,7 @@
   const today = new Date(chart.dataset.today + 'T00:00:00');
   let offset = parseInt(chart.dataset.offset, 10) || 0;
 
-  const DAY_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   function toISODate(d) {
@@ -168,7 +117,7 @@
       col.querySelector('.weekly-chart-count').textContent = d.count;
       const bar = col.querySelector('.weekly-chart-bar');
       bar.style.height = (maxCount ? (d.count / maxCount * 100) : 0).toFixed(1) + '%';
-      bar.title = `${d.count} workout${d.count === 1 ? '' : 's'} — ${d.dayName} ${d.month} ${d.dayNum}`;
+      bar.title = `${d.count} workout${d.count === 1 ? '' : 's'}, ${d.dayName} ${d.month} ${d.dayNum}`;
       col.querySelector('.weekly-chart-label').innerHTML = `${d.dayName}<br>${d.month} ${d.dayNum}`;
     });
 

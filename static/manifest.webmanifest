@@ -1,0 +1,21 @@
+{
+  "name": "LifeHub",
+  "short_name": "LifeHub",
+  "description": "Habits, money, health and documents in one private place.",
+  "id": "/dashboard",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F2F4F2",
+  "theme_color": "#F2F4F2",
+  "icons": [
+    { "src": "images/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "images/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "images/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Add something", "url": "/dashboard?add=1" },
+    { "name": "Budget", "url": "/budget" },
+    { "name": "Week in review", "url": "/review" }
+  ]
+}

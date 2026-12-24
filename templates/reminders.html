@@ -1,84 +1,83 @@
 {% extends "base.html" %}
-{% block title %}To Do — Life Hub{% endblock %}
-{% block meta_description %}Manage your to-dos and dated reminders in Life Hub.{% endblock %}
+{% from "_macros.html" import tick, delete_btn with context %}
+{% block title %}To do | LifeHub{% endblock %}
+{% block meta_description %}Dated and undated to-dos in one list.{% endblock %}
 {% block content %}
-<h1>To Do</h1>
+<div class="page-head"><div><h1>To do</h1></div></div>
 
-<div class="card">
-  <h3>New To-Do</h3>
-  <p class="muted">Give it a due date if it should come back and nudge you (once, monthly, or yearly) — leave it blank for a simple one-off task.</p>
+<section class="card">
   <form method="post" action="{{ url_for('add_reminder') }}" class="inline-form">
-    <label>Title <input type="text" name="title" placeholder="e.g. Renew driver's license" required></label>
-    <label>Due date (optional) <input type="date" name="next_due"></label>
-    <label>Repeats
-      <select name="recurrence">
-        <option value="once">Once</option>
-        <option value="monthly">Every month</option>
-        <option value="yearly">Every year</option>
-      </select>
-    </label>
+    <label class="grow">New to-do <input type="text" name="title" placeholder="Renew driver's licence" maxlength="200" required></label>
+    <label><span>Due <span class="optional">(optional)</span></span> <input type="date" name="next_due"></label>
+    <label>Repeats <select name="recurrence"><option value="once">Never</option><option value="monthly">Every month</option><option value="yearly">Every year</option></select></label>
     <button type="submit">Add</button>
   </form>
-</div>
+  <p class="hint">With a due date you get a reminder on the day. Repeating needs a due date.</p>
+</section>
 
-<div class="card wide">
-  <h3>With a due date</h3>
-  {% if reminders %}
-    <div class="table-scroll">
-    <table class="table">
-      <thead><tr><th>Title</th><th>Next due</th><th>Repeats</th><th>Status</th><th></th></tr></thead>
-      <tbody>
-      {% for r in reminders %}
-        <tr class="{{ '' if r.active else 'muted' }}">
-          <td>{{ r.title }}</td>
-          <td>{{ r.next_due }}</td>
-          <td>{{ r.recurrence }}</td>
-          <td>{{ 'Active' if r.active else 'Paused' }}</td>
-          <td class="row-actions">
-            <form method="post" action="{{ url_for('snooze_reminder', reminder_id=r.id) }}">
-              <input type="hidden" name="days" value="3">
-              <button class="btn-icon" title="Snooze 3 days">😴 3d</button>
-            </form>
-            <form method="post" action="{{ url_for('snooze_reminder', reminder_id=r.id) }}">
-              <input type="hidden" name="days" value="7">
-              <button class="btn-icon" title="Snooze 7 days">😴 7d</button>
-            </form>
-            <form method="post" action="{{ url_for('toggle_reminder', reminder_id=r.id) }}">
-              <button class="btn-icon" title="{{ 'Pause' if r.active else 'Resume' }}">{{ '⏸️' if r.active else '▶️' }}</button>
-            </form>
-            <form method="post" action="{{ url_for('delete_reminder', reminder_id=r.id) }}" data-confirm="Delete {{ r.title }}?">
-              <button class="btn-icon" title="Delete">🗑️</button>
-            </form>
-          </td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
+{% macro due_li(r, late=false) %}
+  <li class="due-row" id="reminder-{{ r.id }}" data-item-id="due-{{ r.id }}">
+    <form method="post" action="{{ url_for('complete_reminder', reminder_id=r.id) }}" class="checkbox-form due-form" data-no-loading><button type="submit" class="checkbox-btn" aria-label="Mark {{ r.title }} done">{{ icon('check') }}</button></form>
+    <span class="check-main"><span>{{ r.title }}</span><span class="sub">{{ r.next_due | nicedate }}{% if r.recurrence != 'once' %}, repeats {{ r.recurrence }}{% endif %}</span></span>
+    <span class="tag {{ 'late' if late }}">{{ r.next_due | dayspan(today) | capitalize }}</span>
+    <div class="due-actions">
+    <form method="post" action="{{ url_for('snooze_reminder', reminder_id=r.id) }}"><input type="hidden" name="days" value="3"><button class="btn-icon" title="Snooze 3 days" aria-label="Snooze {{ r.title }} 3 days">+3 days</button></form>
+    <form method="post" action="{{ url_for('snooze_reminder', reminder_id=r.id) }}"><input type="hidden" name="days" value="7"><button class="btn-icon" title="Snooze 1 week" aria-label="Snooze {{ r.title }} 1 week">+1 week</button></form>
+    <form method="post" action="{{ url_for('toggle_reminder', reminder_id=r.id) }}"><button class="btn-icon" title="Pause" aria-label="Pause {{ r.title }}">{{ icon('pause') }}</button></form>
+    {{ delete_btn(url_for('delete_reminder', reminder_id=r.id), 'Delete ' ~ r.title ~ '?', 'Delete to-do') }}
     </div>
-  {% else %}
-    <p class="muted">Nothing with a due date yet.</p>
-  {% endif %}
-</div>
+  </li>
+{% endmacro %}
+{% set iso = today.isoformat() %}
+{% set active = reminders | selectattr('active') | list %}
+{% set now_due = active | selectattr('next_due', 'le', iso) | list %}
+{% set later = active | selectattr('next_due', 'gt', iso) | list %}
+{% set off = reminders | rejectattr('active') | list %}
+{% set open = todos | rejectattr('done') | list %}
+{% set done = todos | selectattr('done') | list %}
 
-<div class="card wide">
-  <h3>No due date</h3>
-  {% if todos %}
+{% if now_due %}
+<section class="card"><h2>Due now</h2><ul class="checklist">{% for r in now_due %}{{ due_li(r, r.next_due < iso) }}{% endfor %}</ul></section>
+{% endif %}
+
+<section class="card">
+  <h2>Whenever you can</h2>
+  {% if open %}
     <ul class="checklist interactive">
-      {% for t in todos %}
-        <li class="{{ 'done' if t.done }}" data-item-id="todo-{{ t.id }}">
-          <form method="post" action="{{ url_for('uncheck_todo' if t.done else 'check_todo', todo_id=t.id) }}" class="checkbox-form"
-                data-check-url="{{ url_for('check_todo', todo_id=t.id) }}" data-uncheck-url="{{ url_for('uncheck_todo', todo_id=t.id) }}">
-            <button type="submit" class="checkbox-btn {{ 'checked' if t.done }}" aria-label="{{ 'Mark not done' if t.done else 'Mark done' }}"></button>
-          </form>
-          <span>{{ t.title }}</span>
-          <form method="post" action="{{ url_for('delete_todo', todo_id=t.id) }}" class="delete-form" data-confirm="Delete {{ t.title }}?">
-            <button class="btn-icon" title="Remove to-do">🗑️</button>
-          </form>
+      {% for t in open %}
+        <li id="todo-{{ t.id }}" data-item-id="todo-{{ t.id }}">{{ tick(url_for('check_todo', todo_id=t.id), url_for('uncheck_todo', todo_id=t.id), false) }}<span class="check-main"><span>{{ t.title }}</span></span>{{ delete_btn(url_for('delete_todo', todo_id=t.id), 'Delete ' ~ t.title ~ '?', 'Delete to-do') }}</li>
+      {% endfor %}
+    </ul>
+  {% else %}<p class="muted">Nothing open. Add something above, no date needed.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Later</h2>
+  {% if later %}<ul class="checklist">{% for r in later %}{{ due_li(r) }}{% endfor %}</ul>
+  {% else %}<p class="muted">Nothing scheduled. Give a to-do a due date and it waits here.</p>{% endif %}
+</section>
+
+{% if off or done %}
+<details class="card disclosure">
+  <summary>{{ icon('chevron-down', 's') }}Done and paused ({{ off | length + done | length }})</summary>
+  {% if done %}
+    <ul class="checklist interactive">
+      {% for t in done %}
+        <li class="done" id="todo-{{ t.id }}" data-item-id="todo-{{ t.id }}">{{ tick(url_for('check_todo', todo_id=t.id), url_for('uncheck_todo', todo_id=t.id), true) }}<span class="check-main"><span>{{ t.title }}</span></span>{{ delete_btn(url_for('delete_todo', todo_id=t.id), 'Delete ' ~ t.title ~ '?', 'Delete to-do') }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% if off %}
+    <ul class="checklist">
+      {% for r in off %}
+        <li id="reminder-{{ r.id }}">
+          <span class="check-main"><span class="muted">{{ r.title }}</span><span class="sub">{{ r.next_due | nicedate }}{% if r.recurrence != 'once' %}, repeats {{ r.recurrence }}{% endif %}</span></span>
+          <form method="post" action="{{ url_for('toggle_reminder', reminder_id=r.id) }}"><button class="secondary small">Bring back</button></form>
+          {{ delete_btn(url_for('delete_reminder', reminder_id=r.id), 'Delete ' ~ r.title ~ '?', 'Delete to-do') }}
         </li>
       {% endfor %}
     </ul>
-  {% else %}
-    <p class="muted">No to-dos yet — add one above.</p>
   {% endif %}
-</div>
+</details>
+{% endif %}
 {% endblock %}

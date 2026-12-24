@@ -1,106 +1,153 @@
 {% extends "base.html" %}
-{% block title %}Dashboard — Life Hub{% endblock %}
-{% block meta_description %}Your Life Hub dashboard — a quick snapshot of habits, budget, tasks, and health, all in one place.{% endblock %}
+{% block title %}Today | LifeHub{% endblock %}
+{% block meta_description %}What needs doing today, what is coming up, and how your month is going.{% endblock %}
 {% block content %}
-<h1>Dashboard</h1>
+{% set left = flower_total - flower_done %}
+<section class="scene" id="scene" data-phase="{{ phase }}" data-hour="{{ hour }}" data-total="{{ flower_total }}" data-hidden-done="{{ [flower_done - (flowers | selectattr('done') | list | length), 0] | max }}">
+  <div class="disc" style="left:70%;top:30%"></div>
+  {% include "_hills.html" %}
+  {% for f in flowers %}{% include "_flower.html" %}{% endfor %}
+  <div class="scene-text">
+    <h1>{{ today.strftime('%A') }}, {{ today.day }} {{ today.strftime('%B') }}</h1>
+    {% if ethiopian %}<p class="eth">{{ ethiopian.label }}<span class="long"> in the Ethiopian calendar</span></p>{% endif %}
+    <p class="tally" id="tally" role="status">
+      {%- if not flower_total %}Nothing planned. Add a habit and it gets a flower here
+      {%- elif not left %}{{ 'Done for today' if flower_total == 1 else 'All ' ~ flower_total ~ ' done. The hill is in flower' }}
+      {%- elif not flower_done %}{{ flower_total }} thing{{ 's' if flower_total != 1 }} to do today
+      {%- else %}{{ flower_done }} of {{ flower_total }} done, {{ left }} to go{% endif -%}
+    </p>
+  </div>
+</section>
 
-<div class="grid">
-  <div class="card next-up-card">
-    <h3>Next Up</h3>
-    {% if next_up %}
-      <div class="next-up-date">
-        <span class="next-up-date-num">{{ next_up.date.day }}</span>
-        <span class="next-up-date-month">{{ next_up.date.strftime('%b %Y') }}</span>
+<form method="post" action="{{ url_for('capture_add') }}" class="capture-bar" id="quick">
+  <label class="sr-only" for="quick-text">Add anything</label>
+  <input type="text" id="quick-text" name="text" placeholder="350 lunch, or call Hana tomorrow" maxlength="300" autocomplete="off" required enterkeyhint="go">
+  <button type="submit">Add</button>
+</form>
+
+<div class="cols">
+  <div class="stack">
+    {% if open_workout %}
+      <div class="resume">
+        {{ icon('dumbbell') }}
+        <div><strong>Workout in progress</strong><p>Add your next set, or save a duration to finish it.</p></div>
+        <a class="btn secondary small" href="{{ url_for('workout_session', session_id=open_workout.id) }}">Continue</a>
       </div>
-      <div class="next-up-countdown">
-        {% if next_up.days_left == 0 %}Today
-        {% elif next_up.days_left == 1 %}Tomorrow
-        {% else %}{{ next_up.days_left }} days left{% endif %}
-      </div>
-      <ul class="next-up-events">
-        {% for ev in next_up.events %}
-          <li>
-            <span class="next-up-evt-icon">
-              {%- if ev.type == 'reminder' -%}📌
-              {%- elif ev.type == 'doc' -%}📄
-              {%- elif ev.type == 'shared' -%}🤝
-              {%- else -%}📝
-              {%- endif -%}
-            </span>
-            <span class="next-up-evt-text">
-              <strong>{{ ev.title }}</strong>
-              <span class="muted">{{ ev.sublabel }}</span>
-            </span>
-          </li>
-        {% endfor %}
-      </ul>
-      <a class="link" href="{{ url_for('calendar_view', month=next_up.date.strftime('%Y-%m')) }}">View on Calendar →</a>
-    {% else %}
-      <p class="muted">Nothing upcoming — reminders, dated notes, and expiring documents will show up here.</p>
     {% endif %}
+
+    <section class="card" aria-labelledby="today-h">
+      <div class="card-head"><h2 id="today-h">To do today</h2><a href="{{ url_for('habits') }}">Edit habits</a></div>
+      <p class="all-done" id="all-done" {{ 'hidden' if left or not flower_total }}>{{ icon('flower-2') }}That's everything. Enjoy the rest of your day</p>
+
+      {% if due_now %}
+        <p class="today-group">Due</p>
+        <ul class="checklist">
+          {% for r in due_now %}
+            <li data-item-id="due-{{ r.id }}">
+              <form method="post" action="{{ url_for('complete_reminder', reminder_id=r.id) }}" class="checkbox-form due-form" data-no-loading><button type="submit" class="checkbox-btn" aria-label="Mark {{ r.title }} done">{{ icon('check') }}</button></form>
+              <span class="check-main"><span>{{ r.title }}</span></span>
+              {% set span = r.next_due | dayspan(today) %}
+              {% if span != 'today' %}<span class="tag late">Due {{ span }}</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+
+      {% macro habit_li(hs) %}
+        <li class="{{ 'done' if hs.done }}" data-item-id="habit-{{ hs.habit.id }}">
+          <form method="post" action="{{ url_for('uncheck_habit' if hs.done else 'checkin_habit', habit_id=hs.habit.id) }}" class="checkbox-form" data-check-url="{{ url_for('checkin_habit', habit_id=hs.habit.id) }}" data-uncheck-url="{{ url_for('uncheck_habit', habit_id=hs.habit.id) }}">
+            <button type="submit" class="checkbox-btn {{ 'checked' if hs.done }}" aria-label="{{ 'Mark not done' if hs.done else 'Mark done' }}">{{ icon('check') }}</button>
+          </form>
+          <span class="check-main"><span>{{ hs.habit.title }}</span></span>
+          {% if hs.habit.reminder_hour is not none and hs.habit.frequency == 'daily' %}<span class="meta">{{ icon('clock') }}{{ hs.habit.reminder_hour | hour12 }}</span>{% endif %}
+          {% set unit = {'daily': 'day', 'weekly': 'week', 'monthly': 'month'}[hs.habit.frequency] %}
+          <span class="meta" data-streak="{{ hs.streak - (1 if hs.done else 0) }}" {{ 'hidden' if hs.streak < 1 }} title="Current streak">{{ icon('flame') }}<b>{{ hs.streak }}</b> {{ unit }}s</span>
+        </li>
+      {% endmacro %}
+      {% set daily = habit_status | selectattr('habit.frequency', 'equalto', 'daily') | list %}
+      {% set longer = habit_status | rejectattr('habit.frequency', 'equalto', 'daily') | list %}
+      {% if daily %}
+        {% if due_now %}<p class="today-group">Every day</p>{% endif %}
+        <ul class="checklist interactive">{% for hs in daily %}{{ habit_li(hs) }}{% endfor %}</ul>
+      {% endif %}
+      {% if longer %}
+        <p class="today-group">This week and month</p>
+        <ul class="checklist interactive">{% for hs in longer %}{{ habit_li(hs) }}{% endfor %}</ul>
+      {% endif %}
+      {% if not habit_status and not due_now %}
+        <div class="empty"><p>A habit is something you want to do every day, week or month. Start with one.</p><a class="btn" href="{{ url_for('habits') }}#add">Add a habit</a></div>
+      {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="open-h">
+      <div class="card-head"><h2 id="open-h">Whenever you can</h2><a href="{{ url_for('reminders') }}">{{ 'All ' ~ open_todo_count if open_todo_count > open_todos | length else 'To-do list' }}</a></div>
+      {% if open_todos %}
+        <ul class="checklist interactive">
+          {% for t in open_todos %}
+            <li data-item-id="todo-{{ t.id }}">
+              <form method="post" action="{{ url_for('check_todo', todo_id=t.id) }}" class="checkbox-form" data-check-url="{{ url_for('check_todo', todo_id=t.id) }}" data-uncheck-url="{{ url_for('uncheck_todo', todo_id=t.id) }}"><button type="submit" class="checkbox-btn" aria-label="Mark done">{{ icon('check') }}</button></form>
+              <span class="check-main"><span>{{ t.title }}</span></span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No open to-dos. Type one in the box above when something comes up.</p>
+      {% endif %}
+    </section>
   </div>
 
-  <div class="card">
-    <h3>Body</h3>
-    {% if bmi %}
-      <div class="stat-row">
-        <div class="stat"><span class="stat-value">{{ latest_weight.weight_kg }}<small>kg</small></span><span class="stat-label">Latest weight</span></div>
-        <div class="stat"><span class="stat-value">{{ bmi }}</span><span class="stat-label">BMI · <span class="bmi-tag bmi-{{ bmi_category_slug }}">{{ bmi_category }}</span></span></div>
-      </div>
-    {% else %}
-      <p class="muted">Add your height and a weight entry on the Health page to see your BMI.</p>
-    {% endif %}
-    <a class="link" href="{{ url_for('health') }}">Go to Health →</a>
-  </div>
+  <div class="stack">
+    <section class="card" aria-labelledby="next-h">
+      <div class="card-head"><h2 id="next-h">Coming up</h2><a href="{{ url_for('calendar_view') }}">Calendar</a></div>
+      {% if next_up %}
+        <a class="next-up-date" href="{{ url_for('calendar_view', month=next_up.date.strftime('%Y-%m')) }}" style="color:inherit;text-decoration:none">
+          <span class="next-up-date-num">{{ next_up.date.day }} {{ next_up.date.strftime('%b') }}</span>
+          <span><strong>{{ next_up.date | dayspan(today) | capitalize }}</strong><br><span class="muted">{{ next_up.date.strftime('%A') }}</span></span>
+        </a>
+        <ul class="next-up-events">
+          {% for ev in next_up.events %}
+            <li>{{ icon({'reminder': 'circle-check', 'doc': 'id-card', 'shared': 'users'}.get(ev.type, 'notebook-pen')) }}<span>{{ ev.title }}<span class="muted">{{ ev.sublabel | replace(' · ', ', ') | capitalize }}</span></span></li>
+          {% endfor %}
+        </ul>
+        {% set later = upcoming_reminders | rejectattr('next_due', 'equalto', next_up.date.isoformat()) | list %}
+        {% if later %}
+          <ul class="plain-list">
+            {% for r in later %}<li><span>{{ r.title }}</span><span class="meta">{{ r.next_due | nicedate }}</span></li>{% endfor %}
+          </ul>
+        {% endif %}
+      {% else %}
+        <p class="muted">Nothing ahead yet. Dated to-dos, birthdays in your notes and documents that expire show up here.</p>
+      {% endif %}
+    </section>
 
-  <div class="card">
-    <h3>Today's Nutrition</h3>
-    <div class="stat-row">
-      <div class="stat"><span class="stat-value" data-countup="{{ totals.calories | round | int }}">0</span><span class="stat-label">calories</span></div>
-      <div class="stat"><span class="stat-value"><span data-countup="{{ totals.protein_g | round | int }}">0</span><small>g</small></span><span class="stat-label">protein</span></div>
-      <div class="stat"><span class="stat-value"><span data-countup="{{ totals.carbs_g | round | int }}">0</span><small>g</small></span><span class="stat-label">carbs</span></div>
-      <div class="stat"><span class="stat-value"><span data-countup="{{ totals.fat_g | round | int }}">0</span><small>g</small></span><span class="stat-label">fat</span></div>
-    </div>
-    <a class="link" href="{{ url_for('nutrition') }}">Log food →</a>
-  </div>
+    <section class="card" aria-labelledby="money-h">
+      <div class="card-head"><h2 id="money-h">Money this month</h2><a href="{{ url_for('budget') }}">Budget</a></div>
+      {% include "_safe_to_spend.html" %}
+    </section>
 
-  <div class="card">
-    <h3>Today's Habits</h3>
-    {% if habit_status %}
-      <ul class="checklist">
-        {% for hs in habit_status %}
-          <li class="{{ 'done' if hs.done }}"><span class="status-dot {{ 'done' if hs.done }}"></span> {{ hs.habit.title }}{% if hs.streak > 0 %} <span class="streak-badge">🔥 {{ hs.streak }}</span>{% endif %}</li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="muted">No habits yet.</p>
-    {% endif %}
-    <a class="link" href="{{ url_for('habits') }}">Go to Habits →</a>
-  </div>
+    <section class="card page-nutrition" aria-labelledby="food-h">
+      <div class="card-head"><h2 id="food-h">Food today</h2><a href="{{ url_for('nutrition') }}">Log a meal</a></div>
+      <p><span class="stat-value">{{ totals.calories | money }}</span> <span class="muted">{% if goal_calories %}of {{ goal_calories | money }} {% endif %}kcal</span></p>
+      {% if goal_calories %}<div class="budget-bar-track"><div class="budget-bar-fill {{ 'over' if totals.calories > goal_calories }}" data-target-pct="{{ totals.calories / goal_calories * 100 }}"></div></div>{% endif %}
+      <p class="muted">{{ totals.protein_g | money }} g protein, {{ totals.carbs_g | money }} g carbs, {{ totals.fat_g | money }} g fat</p>
+    </section>
 
-  <div class="card">
-    <h3>Focus</h3>
-    <div class="orbit-wrap">
-      <div class="orbit-ring r3"><span class="orbit-sat"></span></div>
-      <div class="orbit-ring r2"></div>
-      <div class="orbit-ring r1"><span class="orbit-sat"></span></div>
-      <div class="orbit-core"></div>
-    </div>
-    <div class="orbit-cap"><b>{{ (habit_status | rejectattr('done') | list | length) + (upcoming_reminders | length) }}</b> active tracks</div>
-  </div>
-
-  <div class="card">
-    <h3>Upcoming To-Dos</h3>
-    {% if upcoming_reminders %}
-      <ul class="plain-list">
-        {% for r in upcoming_reminders %}
-          <li><strong>{{ r.title }}</strong><span class="muted"> — {{ r.next_due }}</span></li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="muted">Nothing due soon.</p>
-    {% endif %}
-    <a class="link" href="{{ url_for('reminders') }}">Manage to-dos →</a>
+    <section class="card" aria-labelledby="body-h">
+      <div class="card-head"><h2 id="body-h">Body</h2><a href="{{ url_for('health') }}">Health</a></div>
+      {% if latest_weight %}
+        <p><span class="stat-value">{{ latest_weight.weight_kg }}<small>kg</small></span>{% if bmi %} <span class="muted">BMI {{ bmi }}, <span class="bmi-tag bmi-{{ bmi_category_slug }}">{{ bmi_category | lower }}</span></span>{% endif %}</p>
+        {% if weight_chart %}
+          <div class="line-chart mini" role="img" aria-label="Weight from {{ weight_chart.first.value }} kg to {{ weight_chart.last.value }} kg">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="{{ weight_chart.line }}"/></svg>
+            <span class="dot" style="left:100%;top:{{ weight_chart.last.y }}%"></span>
+          </div>
+          <p class="muted">{{ '%+.1f' | format(weight_chart.change) | replace('-', '−') }} kg since {{ weight_chart.first.date }}</p>
+        {% endif %}
+        {% if not bmi %}<p class="muted">Add your height on the Health page to see your BMI.</p>{% endif %}
+      {% else %}
+        <p class="muted">Log a weight and your height on the Health page to see your trend and BMI.</p>
+      {% endif %}
+    </section>
   </div>
 </div>
 {% endblock %}

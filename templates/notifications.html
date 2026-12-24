@@ -1,22 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Notifications — Life Hub{% endblock %}
-{% block meta_description %}View your Life Hub notifications and alerts.{% endblock %}
+{% block title %}Notifications | LifeHub{% endblock %}
+{% block meta_description %}Updates about shared dates and entries that logged themselves.{% endblock %}
 {% block content %}
-<h1>Notifications</h1>
-
-<div class="card wide">
+<div class="page-head"><div><h1>Notifications</h1></div></div>
+<section class="card">
   {% if items %}
     <div class="notification-list">
       {% for n in items %}
-        <a class="notification-row {{ 'unread' if not n.read_at }}" href="{{ n.link or '#' }}">
+        <{{ 'a' if n.link else 'div' }} class="notification-row {{ 'unread' if not n.read_at }}" {% if n.link %}href="{{ n.link }}"{% endif %}>
           <span class="notification-title">{{ n.title }}</span>
           {% if n.body %}<span class="notification-body">{{ n.body }}</span>{% endif %}
           <span class="notification-time">{{ n.created_at_label }}</span>
-        </a>
+        </{{ 'a' if n.link else 'div' }}>
       {% endfor %}
     </div>
-  {% else %}
-    <p class="muted">Nothing here yet — you'll see updates about shared dates and other activity here.</p>
-  {% endif %}
-</div>
+  {% else %}<p class="muted">Nothing yet. You'll hear here when someone accepts dates you shared, or a recurring entry logs itself.</p>{% endif %}
+</section>
 {% endblock %}

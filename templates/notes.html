@@ -1,78 +1,76 @@
 {% extends "base.html" %}
-{% block title %}Notes — Life Hub{% endblock %}
-{% block meta_description %}Keep private notes, voice memos, and images in Life Hub.{% endblock %}
+{% from "_macros.html" import delete_btn with context %}
+{% block title %}Notes | LifeHub{% endblock %}
+{% block meta_description %}Private notes with photos and voice clips.{% endblock %}
 {% block content %}
-<h1>Notes</h1>
+<div class="page-head">
+  <div><h1>Notes</h1></div>
+  <div class="page-actions">{% if items %}<button type="button" id="notes-select-toggle" class="secondary">Select</button>{% endif %}<button type="button" data-reveal="#add">{{ icon('plus') }}New note</button></div>
+</div>
 
-<div class="card">
-  <h3>New Note</h3>
+<section class="card" id="add" {{ 'hidden' if items }}>
+  <h3>New note</h3>
   <form method="post" action="{{ url_for('add_note') }}" enctype="multipart/form-data" class="inline-form">
-    <label>Title <input type="text" name="title" placeholder="e.g. Wifi password, packing list" required></label>
-    <div data-voice-recorder style="flex:1 1 100%; display:flex; flex-direction:column; gap:4px;">
+    <label class="wide-field">Title <input type="text" name="title" placeholder="Packing list" required></label>
+    <div data-voice-recorder class="field wide-field">
       <label>Note
         <div class="note-textarea-wrap">
-          <textarea name="body" rows="3" style="width:100%; resize:vertical;"></textarea>
-          <button type="button" class="voice-mic-btn voice-record-btn" title="Record a voice note">
-            <svg class="voice-mic-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-            <svg class="voice-stop-icon" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true" style="display:none;"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+          <textarea name="body" rows="3" ></textarea>
+          <button type="button" class="voice-mic-btn voice-record-btn" title="Record a voice note" aria-label="Record a voice note">
+            <span class="voice-mic-icon">{{ icon('mic') }}</span><span class="voice-stop-icon" style="display:none">{{ icon('square') }}</span>
           </button>
           {% if transcription_available %}
             <div class="voice-record-menu">
-              <button type="button" class="voice-record-menu-item" data-mode="record">🎙️ Record</button>
-              <button type="button" class="voice-record-menu-item" data-mode="transcribe">📝 Record &amp; Transcribe</button>
+              <button type="button" class="voice-record-menu-item" data-mode="record">{{ icon('mic') }}Record</button>
+              <button type="button" class="voice-record-menu-item" data-mode="transcribe">{{ icon('file-text') }}Record and write it down</button>
             </div>
           {% endif %}
           <span class="voice-record-timer"></span>
         </div>
       </label>
       <input type="file" name="voice" accept="audio/*" id="new-note-voice" class="voice-input" style="display:none;">
-      <label for="new-note-voice" class="voice-upload-label">or attach an existing audio file</label>
+      <label for="new-note-voice" class="voice-upload-label">or attach an audio file</label>
       {% if transcription_available %}
         <span class="voice-transcribe-status"></span>
       {% endif %}
       <div class="voice-preview">
         <audio controls></audio>
-        <button type="button" class="voice-discard-btn" title="Discard">✕</button>
+        <button type="button" class="voice-discard-btn" title="Discard" aria-label="Discard recording">{{ icon('x') }}</button>
       </div>
       <p class="voice-error"></p>
     </div>
-    <div class="inline-form-field" style="flex:1 1 100%;">Photos <span class="muted" style="text-transform:none;">(optional)</span>
+    <div class="inline-form-field wide-field"><span>Photos <span class="optional">(optional)</span></span>
       <div class="photo-picker" data-photo-picker>
         <input type="file" name="images" accept="image/png,image/jpeg,image/webp,image/heic" multiple id="new-note-photos" class="photo-picker-input">
         <label for="new-note-photos" class="photo-picker-drop">
-          <span class="photo-picker-icon">📷</span>
-          <span class="photo-picker-text"><strong>Click to add photos</strong><br>or drag them here</span>
+          {{ icon('image') }}<span class="photo-picker-text">Choose photos, or drop them here</span>
         </label>
         <div class="photo-picker-list"></div>
       </div>
     </div>
-    <button type="submit">Save</button>
-    <button type="button" class="secondary" id="new-note-cancel">Cancel</button>
+    <button type="submit">Save note</button>
+    <button type="button" class="secondary" id="new-note-cancel" {% if items %}data-close{% endif %}>Cancel</button>
   </form>
-</div>
+</section>
 
 {% if items %}
   <div class="list-toolbar">
-    <button type="button" id="notes-select-toggle" class="secondary">Select</button>
+    {% if items | length > 3 %}<div class="filter">{{ icon('search') }}<input type="text" data-filter="#notes-grid" aria-label="Filter notes" placeholder="Filter notes"></div>{% endif %}
     <div id="notes-bulk-bar" class="bulk-bar" style="display:none;">
-      <span id="notes-bulk-count" class="muted">0 selected</span>
-      <form method="post" action="{{ url_for('create_share') }}" id="notes-share-form">
-        <button type="submit" class="secondary" id="notes-bulk-share-btn" disabled>Share Selected</button>
-      </form>
-      <form method="post" action="{{ url_for('bulk_delete_notes') }}" id="notes-bulk-form" data-no-loading>
-        <button type="submit" class="confirm-modal-danger" id="notes-bulk-delete-btn" disabled>Delete Selected</button>
-      </form>
-      <button type="button" id="notes-select-cancel" class="btn-icon" title="Cancel selection">✕ Cancel</button>
+      <span id="notes-bulk-count" class="muted" aria-live="polite">0 selected</span>
+      <form method="post" action="{{ url_for('create_share') }}" id="notes-share-form"><button type="submit" class="secondary" id="notes-bulk-share-btn" disabled>{{ icon('share-2') }}Share dates</button></form>
+      <form method="post" action="{{ url_for('bulk_delete_notes') }}" id="notes-bulk-form" data-no-loading><button type="submit" class="confirm-modal-danger" id="notes-bulk-delete-btn" disabled>Delete</button></form>
+      <button type="button" id="notes-select-cancel" class="quiet">Cancel</button>
     </div>
   </div>
 {% endif %}
 
 {% if new_share_link %}
   <div class="card share-link-card">
-    <h3>🔗 Share link ready</h3>
-    <p class="muted">Copy this and send it to whoever you want — they'll need a LifeHub account (or can sign up) to accept it.</p>
+    <h3>Your share link is ready</h3>
+    <p class="muted">Send it to one person. They need a LifeHub account to accept, and can make one from the link.</p>
     <div class="share-link-row">
-      <input type="text" readonly value="{{ new_share_link }}" id="new-share-link-input" onclick="this.select()">
+      <input type="text" readonly value="{{ new_share_link }}" id="new-share-link-input" data-select-all aria-label="Share link">
       <button type="button" class="secondary" id="new-share-link-copy">Copy</button>
     </div>
   </div>
@@ -80,22 +78,22 @@
 
 <div class="grid" id="notes-grid">
   {% for n in items %}
-    <div class="card note-card" data-note-id="{{ n.id }}" data-has-date="{{ '1' if n.linked_date else '0' }}">
+    <div class="card note-card" id="note-{{ n.id }}" data-text="{{ n.title }} {{ n.body or '' }}" data-note-id="{{ n.id }}" data-has-date="{{ '1' if n.linked_date else '0' }}">
       <div class="pw-header">
         <div class="pw-header-left">
           <label class="note-select-check">
-            <input type="checkbox" class="note-select-box">
+            <input type="checkbox" class="note-select-box" aria-label="Select {{ n.title }}">
           </label>
           <h4>{{ n.title }}</h4>
           {% if n.linked_date %}
-            <span class="note-linked-date" title="Added from the calendar">📅 {{ n.linked_date }}</span>
+            <span class="note-linked-date" >{{ icon('calendar-days') }}{{ n.linked_date | nicedate }}</span>
             {% if n.recurrence and n.recurrence != 'once' %}
-              <span class="note-recurrence-badge" title="Repeats {{ n.recurrence }}">🔁 {{ n.recurrence|capitalize }}</span>
+              <span class="note-recurrence-badge" >{{ icon('repeat') }}{{ n.recurrence | capitalize }}</span>
             {% endif %}
           {% endif %}
         </div>
         <form method="post" action="{{ url_for('delete_note', note_id=n.id) }}" data-confirm="Delete {{ n.title }}?" class="note-delete-form" data-no-loading>
-          <button class="btn-icon" title="Delete">🗑️</button>
+          <button class="btn-icon" title="Delete" aria-label="Delete {{ n.title }}">{{ icon('trash-2') }}</button>
         </form>
       </div>
       {% if n.body %}<p class="note-body">{{ n.body }}</p>{% endif %}
@@ -109,7 +107,7 @@
                 <img src="{{ url_for('note_image_file', filename=img.filename) }}" class="note-image-thumb" alt="Photo attached to {{ n.title }}">
               </a>
               <form method="post" action="{{ url_for('delete_note_image', image_id=img.id) }}" data-confirm="Remove this photo?" class="note-image-delete-form">
-                <button type="submit" class="btn-icon note-image-delete-btn" title="Remove photo">✕</button>
+                <button type="submit" class="btn-icon note-image-delete-btn" title="Remove photo" aria-label="Remove photo">{{ icon('x', 's') }}</button>
               </form>
             </div>
           {% endfor %}
@@ -123,7 +121,7 @@
             <div class="note-voice-item">
               <audio controls preload="none" src="{{ url_for('note_voice_file', filename=clip.filename) }}"></audio>
               <form method="post" action="{{ url_for('delete_note_voice', voice_id=clip.id) }}" data-confirm="Remove this voice note?">
-                <button type="submit" class="btn-icon note-voice-delete-btn" title="Remove voice note">✕</button>
+                <button type="submit" class="btn-icon note-voice-delete-btn" title="Remove voice note" aria-label="Remove voice note">{{ icon('x', 's') }}</button>
               </form>
             </div>
           {% endfor %}
@@ -131,43 +129,42 @@
       {% endif %}
 
       <div class="note-card-actions">
-        <button type="button" class="secondary note-edit-toggle">Edit</button>
-        <button type="button" class="secondary note-photo-toggle">Add photo</button>
+        <button type="button" class="secondary small note-edit-toggle">Edit</button>
+        <button type="button" class="secondary small note-photo-toggle">Add photo</button>
       </div>
-      <form method="post" action="{{ url_for('edit_note', note_id=n.id) }}" enctype="multipart/form-data" class="inline-form note-edit-form" style="display:none; margin-top:10px;">
-        <label style="flex:1 1 100%;">Title <input type="text" name="title" value="{{ n.title }}" required></label>
-        <div data-voice-recorder style="flex:1 1 100%; display:flex; flex-direction:column; gap:4px;">
+      <form method="post" action="{{ url_for('edit_note', note_id=n.id) }}" enctype="multipart/form-data" class="inline-form note-edit-form" style="display:none;">
+        <label class="wide-field">Title <input type="text" name="title" value="{{ n.title }}" required></label>
+        <div data-voice-recorder class="field wide-field">
           <label>Note
             <div class="note-textarea-wrap">
-              <textarea name="body" rows="4" style="width:100%; resize:vertical;">{{ n.body or '' }}</textarea>
-              <button type="button" class="voice-mic-btn voice-record-btn" title="Record a voice note">
-                <svg class="voice-mic-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-                <svg class="voice-stop-icon" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true" style="display:none;"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+              <textarea name="body" rows="4" >{{ n.body or '' }}</textarea>
+              <button type="button" class="voice-mic-btn voice-record-btn" title="Record a voice note" aria-label="Record a voice note">
+                <span class="voice-mic-icon">{{ icon('mic') }}</span><span class="voice-stop-icon" style="display:none">{{ icon('square') }}</span>
               </button>
               {% if transcription_available %}
                 <div class="voice-record-menu">
-                  <button type="button" class="voice-record-menu-item" data-mode="record">🎙️ Record</button>
-                  <button type="button" class="voice-record-menu-item" data-mode="transcribe">📝 Record &amp; Transcribe</button>
+                  <button type="button" class="voice-record-menu-item" data-mode="record">{{ icon('mic') }}Record</button>
+                  <button type="button" class="voice-record-menu-item" data-mode="transcribe">{{ icon('file-text') }}Record and write it down</button>
                 </div>
               {% endif %}
               <span class="voice-record-timer"></span>
             </div>
           </label>
           <input type="file" name="voice" accept="audio/*" id="note-voice-{{ n.id }}" class="voice-input" style="display:none;">
-          <label for="note-voice-{{ n.id }}" class="voice-upload-label">or attach an existing audio file</label>
+          <label for="note-voice-{{ n.id }}" class="voice-upload-label">or attach an audio file</label>
           {% if transcription_available %}
             <span class="voice-transcribe-status"></span>
           {% endif %}
           <div class="voice-preview">
             <audio controls></audio>
-            <button type="button" class="voice-discard-btn" title="Discard">✕</button>
+            <button type="button" class="voice-discard-btn" title="Discard" aria-label="Discard recording">{{ icon('x') }}</button>
           </div>
           <p class="voice-error"></p>
         </div>
         {% if n.linked_date %}
-          <label style="flex:1 1 100%;">Repeats <span class="muted" style="text-transform:none;">(tagged {{ n.linked_date }})</span>
+          <label class="wide-field"><span>Repeats <span class="optional">from {{ n.linked_date | nicedate }}</span></span>
             <select name="recurrence">
-              <option value="once" {{ 'selected' if n.recurrence == 'once' or not n.recurrence }}>Never (just this date)</option>
+              <option value="once" {{ 'selected' if n.recurrence == 'once' or not n.recurrence }}>Never</option>
               <option value="weekly" {{ 'selected' if n.recurrence == 'weekly' }}>Weekly</option>
               <option value="monthly" {{ 'selected' if n.recurrence == 'monthly' }}>Monthly</option>
               <option value="yearly" {{ 'selected' if n.recurrence == 'yearly' }}>Yearly</option>
@@ -177,13 +174,12 @@
         <button type="submit">Save</button>
         <button type="button" class="secondary note-edit-cancel">Cancel</button>
       </form>
-      <form method="post" action="{{ url_for('add_note_images', note_id=n.id) }}" enctype="multipart/form-data" class="inline-form note-photo-form" style="display:none; margin-top:10px;">
-        <div class="inline-form-field" style="flex:1 1 100%;">Photos
+      <form method="post" action="{{ url_for('add_note_images', note_id=n.id) }}" enctype="multipart/form-data" class="inline-form note-photo-form" style="display:none;">
+        <div class="inline-form-field wide-field">Photos
           <div class="photo-picker" data-photo-picker>
             <input type="file" name="images" accept="image/png,image/jpeg,image/webp,image/heic" multiple required id="note-photos-{{ n.id }}" class="photo-picker-input">
             <label for="note-photos-{{ n.id }}" class="photo-picker-drop">
-              <span class="photo-picker-icon">📷</span>
-              <span class="photo-picker-text"><strong>Click to add photos</strong><br>or drag them here</span>
+              {{ icon('image') }}<span class="photo-picker-text">Choose photos, or drop them here</span>
             </label>
             <div class="photo-picker-list"></div>
           </div>
@@ -191,13 +187,12 @@
         <button type="submit">Upload</button>
       </form>
     </div>
-  {% else %}
-    <p class="muted">No notes yet.</p>
   {% endfor %}
 </div>
+<p class="muted" id="notes-grid-none" hidden>No note has that in it.</p>
 
 {% if outgoing_shares or incoming_shares %}
-<h2 class="section-heading">Shared Dates</h2>
+<h2>Shared dates</h2>
 
 {% if outgoing_shares %}
   <div class="card wide">
@@ -208,7 +203,7 @@
           <div class="share-request-info">
             <span class="share-status-badge share-status-{{ sr.status }}">{{ sr.status|capitalize }}</span>
             <span class="share-request-to">
-              {% if sr.recipient_email %}to {{ sr.recipient_email }}{% else %}link not opened yet{% endif %}
+              {% if sr.recipient_email %}{{ sr.recipient_email }}{% else %}Not opened yet{% endif %}
             </span>
             <span class="share-request-items-list muted">
               {{ outgoing_items[sr.id] | selectattr('removed_at', 'none') | map(attribute='title') | join(', ') }}
@@ -216,11 +211,11 @@
           </div>
           <div class="share-request-actions">
             {% if sr.status == 'pending' %}
-              <button type="button" class="secondary share-copy-link-btn" data-link="{{ outgoing_links[sr.id] }}">Copy link</button>
+              <button type="button" class="secondary small share-copy-link-btn" data-link="{{ outgoing_links[sr.id] }}">Copy link</button>
             {% endif %}
             {% if sr.status != 'revoked' %}
-              <form method="post" action="{{ url_for('revoke_share', request_id=sr.id) }}" data-confirm="Revoke this share link?">
-                <button type="submit" class="confirm-modal-danger">Revoke</button>
+              <form method="post" action="{{ url_for('revoke_share', request_id=sr.id) }}" data-confirm="Stop sharing this link?" data-confirm-note="The dates disappear from their calendar." data-confirm-ok="Stop sharing">
+                <button type="submit" class="secondary small">Stop sharing</button>
               </form>
             {% endif %}
           </div>
@@ -239,14 +234,14 @@
         {% if items %}
           <div class="share-request-row">
             <div class="share-request-info">
-              <span class="share-request-to">from {{ sr.owner_email }}</span>
+              <span class="share-request-to">From {{ sr.owner_email }}</span>
               <span class="share-request-items-list muted">
-                {% for it in items %}{{ it.title }} ({{ it.linked_date }}{% if it.recurrence and it.recurrence != 'once' %} · {{ it.recurrence }}{% endif %}){% if not loop.last %}, {% endif %}{% endfor %}
+                {% for it in items %}{{ it.title }} ({{ it.linked_date | nicedate }}{% if it.recurrence and it.recurrence != 'once' %}, {{ it.recurrence }}{% endif %}){% if not loop.last %}, {% endif %}{% endfor %}
               </span>
             </div>
             <div class="share-request-actions">
-              <form method="post" action="{{ url_for('decline_share', token=sr.token) }}" data-confirm="Remove these dates from your calendar?">
-                <button type="submit" class="secondary">Remove</button>
+              <form method="post" action="{{ url_for('decline_share', token=sr.token) }}" data-confirm="Remove these dates from your calendar?" data-confirm-ok="Remove">
+                <button type="submit" class="secondary small">Remove</button>
               </form>
             </div>
           </div>
@@ -293,7 +288,8 @@ function initPhotoPicker(root) {
       remove.type = 'button';
       remove.className = 'photo-picker-chip-remove';
       remove.title = 'Remove';
-      remove.textContent = '✕';
+      remove.setAttribute('aria-label', 'Remove ' + file.name);
+      remove.appendChild(window.lifehubIcon('x'));
       remove.addEventListener('click', () => {
         const dt = new DataTransfer();
         Array.from(input.files).forEach((f, j) => { if (j !== i) dt.items.add(f); });
@@ -428,11 +424,11 @@ function initVoiceRecorder(recorder) {
           console.error('Transcribe: non-JSON response, status', status, bodyText.slice(0, 500));
           transcribedFile = null;
           if (status === 401 || status === 403) {
-            setTranscribeStatus('Session expired — reload the page and try again.');
+            setTranscribeStatus('Session expired. reload the page and try again.');
           } else if (status === 502 || status === 503 || status === 504) {
-            setTranscribeStatus('Server took too long — try a shorter clip.');
+            setTranscribeStatus('Server took too long. try a shorter clip.');
           } else {
-            setTranscribeStatus('Unexpected server response (status ' + status + ') — try again.');
+            setTranscribeStatus('Unexpected server response (status ' + status + '). Try again.');
           }
           return;
         }
@@ -448,12 +444,12 @@ function initVoiceRecorder(recorder) {
         bodyTextarea.value = bodyTextarea.value.trim()
           ? bodyTextarea.value.trim() + '\n\n' + data.text
           : data.text;
-        setTranscribeStatus('Transcribed ✓');
+        setTranscribeStatus('Written down above');
       }).catch((err) => {
         console.error('Transcribe request error (actual network failure):', err);
         if (file !== transcribedFile) return;
         transcribedFile = null;
-        setTranscribeStatus('Transcription failed — check your connection.');
+        setTranscribeStatus('Transcription failed. check your connection.');
       });
   }
   function extensionFor(mimeType) {
@@ -521,7 +517,7 @@ function initVoiceRecorder(recorder) {
 
   function startRecording(wantTranscribe) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      showError('Your browser doesn\'t support in-browser recording — choose an audio file instead.');
+      showError('Your browser doesn\'t support recording here. Attach an audio file instead.');
       return;
     }
     navigator.mediaDevices.getUserMedia({ audio: true }).then(mic => {
@@ -558,7 +554,7 @@ function initVoiceRecorder(recorder) {
       }, 5 * 60 * 1000);
     }).catch((err) => {
       console.error('getUserMedia failed:', err && err.name, err && err.message, err);
-      showError('Microphone access was blocked or unavailable — choose an audio file instead.');
+      showError('Microphone access was blocked or unavailable. choose an audio file instead.');
     });
   }
 
@@ -695,6 +691,7 @@ document.querySelectorAll('.note-card').forEach(card => {
   }
 
   selectToggle.addEventListener('click', () => setSelecting(true));
+
   cancelBtn.addEventListener('click', () => setSelecting(false));
   grid.addEventListener('change', (e) => {
     if (e.target.classList.contains('note-select-box')) updateCount();
@@ -751,7 +748,7 @@ document.querySelectorAll('.note-card').forEach(card => {
   function copyText(text, btn) {
     const done = () => {
       const original = btn.textContent;
-      btn.textContent = 'Copied!';
+      btn.textContent = 'Copied';
       setTimeout(() => { btn.textContent = original; }, 1500);
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {

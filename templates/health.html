@@ -1,191 +1,86 @@
 {% extends "base.html" %}
-{% block title %}Health — Life Hub{% endblock %}
-{% block meta_description %}Track your weight and workout sessions over time in Life Hub.{% endblock %}
+{% from "_macros.html" import delete_btn with context %}
+{% block title %}Health | LifeHub{% endblock %}
+{% block meta_description %}Your weight over time, BMI and activities.{% endblock %}
 {% block content %}
-<h1>Health</h1>
+<div class="page-head">
+  <div><h1>Health</h1></div>
+  <div class="page-actions"><button type="button" class="secondary" data-reveal="#log-activity">Log activity</button><button type="button" data-reveal="#log-weight">{{ icon('plus') }}Log weight</button></div>
+</div>
 
-<div class="grid">
-  <div class="card">
-    <h3>Profile</h3>
+<section class="card" id="log-weight" {{ 'hidden' if weights }}>
+  <h3>Log weight</h3>
+  <form method="post" action="{{ url_for('add_weight') }}" class="inline-form">
+    <label>Weight in kg <input type="number" step="0.1" name="weight_kg" min="1" max="500" inputmode="decimal" placeholder="{{ weights[0].weight_kg if weights else '70' }}" required></label>
+    <label>Date <input type="date" name="date" value="{{ today }}" max="{{ today }}"></label>
+    <button type="submit">Save weight</button>
+  </form>
+</section>
+<section class="card" id="log-activity" hidden>
+  <h3>Log activity</h3>
+  <p class="muted">For football, a run or anything one-off. Gym sets go in <a href="{{ url_for('workouts_page') }}">Workouts</a>.</p>
+  <form method="post" action="{{ url_for('add_session') }}" class="inline-form">
+    <label>Type <select name="type"><option>Football</option><option>Tennis</option><option>Running</option><option>Other</option></select></label>
+    <label>Minutes <input type="number" name="duration_minutes" min="0" max="1440" inputmode="numeric"></label>
+    <label>Date <input type="date" name="date" value="{{ today }}" max="{{ today }}"></label>
+    <label class="grow"><span>Notes <span class="optional">(optional)</span></span> <input type="text" name="notes"></label>
+    <button type="submit">Save activity</button>
+  </form>
+</section>
+
+<div class="cols">
+  <section class="card">
+    <div class="card-head"><h2>Weight</h2>{% if weight_chart %}<span class="muted">{{ '%+.1f' | format(weight_chart.change) | replace('-', '−') }} kg since {{ weight_chart.first.date }}</span>{% endif %}</div>
+    {% if weights %}<p class="figure">{{ weights[0].weight_kg }} <small>kg</small></p>{% endif %}
+    {% if weight_chart %}
+      <div class="line-chart" role="img" aria-label="Weight from {{ weight_chart.first.value }} kg on {{ weight_chart.first.date }} to {{ weight_chart.last.value }} kg on {{ weight_chart.last.date }}. Every entry is in the table below.">
+        {% set span = weight_chart.points | map(attribute='y') | list %}
+        <div class="rule" style="top:{{ span | min }}%"><span>{{ weight_chart.hi }} kg</span></div>
+        {% if weight_chart.hi != weight_chart.lo %}<div class="rule" style="top:{{ span | max }}%"><span>{{ weight_chart.lo }} kg</span></div>{% endif %}
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ weight_chart.line }}"/></svg>
+        <span class="dot" style="left:100%;top:{{ weight_chart.last.y }}%"></span>
+        {% for p in weight_chart.points %}<span class="hit" style="left:{{ p.x }}%;--y:{{ p.y }}%" data-tip="{{ p.value }} kg, {{ p.date }}"></span>{% endfor %}
+        <div class="axis"><span>{{ weight_chart.first.date }}</span><span>{{ weight_chart.last.date }}</span></div>
+      </div>
+    {% else %}
+      <p class="muted">Log your weight on two different days and the trend starts here.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>About you</h2>
+    {% if bmi %}<p><span class="stat-value">{{ bmi }}</span> <span class="muted">BMI, <span class="bmi-tag bmi-{{ bmi_category_slug }}">{{ bmi_category | lower }}</span></span></p>{% endif %}
     <form method="post" action="{{ url_for('set_height') }}" class="inline-form settings-form">
       <div class="settings-fields">
-        <label>Height (cm)
-          <input type="number" step="0.1" name="height_cm" min="30" max="300" value="{{ profile.height_cm or '' }}" required>
-        </label>
-        <label>Birth date
-          <input type="date" name="birth_date" value="{{ profile.birth_date or '' }}">
-        </label>
-        <label>Sex
-          <select name="sex">
-            <option value="">— unset —</option>
-            <option value="male" {{ 'selected' if profile.sex == 'male' }}>Male</option>
-            <option value="female" {{ 'selected' if profile.sex == 'female' }}>Female</option>
-          </select>
-        </label>
+        <label>Height in cm <input type="number" step="0.1" name="height_cm" min="30" max="300" value="{{ profile.height_cm or '' }}" required></label>
+        <label>Birth date <input type="date" name="birth_date" value="{{ profile.birth_date or '' }}"></label>
+        <label>Sex <select name="sex"><option value="">Not set</option><option value="male" {{ 'selected' if profile.sex == 'male' }}>Male</option><option value="female" {{ 'selected' if profile.sex == 'female' }}>Female</option></select></label>
       </div>
       <button type="submit" class="settings-save-btn">Save</button>
     </form>
-    <p class="muted">Birth date and sex are only used to calculate your recommended daily intake on the Nutrition page.</p>
-    {% if bmi %}
-      <p class="stat-value">{{ bmi }} <small class="bmi-tag bmi-{{ bmi_category_slug }}">BMI · {{ bmi_category }}</small></p>
-    {% endif %}
-  </div>
+    <p class="hint">Birth date and sex are only used to work out your daily intake on the Nutrition page.</p>
+  </section>
+</div>
 
-  <div class="card">
-    <h3>Log Weight</h3>
-    <form method="post" action="{{ url_for('add_weight') }}" class="inline-form">
-      <label>Date <input type="date" name="date" value="{{ today }}"></label>
-      <label>Weight (kg) <input type="number" step="0.1" name="weight_kg" min="1" max="500" required></label>
-      <button type="submit">Add</button>
-    </form>
-  </div>
-
-  <div class="card">
-    <h3>Log Activity</h3>
-    <p class="muted" style="margin-top:-6px;">For a one-off activity. Tracking a gym session? Head to <a href="{{ url_for('workouts_page') }}">Workouts →</a></p>
-    <form method="post" action="{{ url_for('add_session') }}" class="inline-form">
-      <label>Date <input type="date" name="date" value="{{ today }}"></label>
-      <label>Type
-        <select name="type">
-          <option>Football</option>
-          <option>Tennis</option>
-          <option>Running</option>
-          <option>Other</option>
-        </select>
-      </label>
-      <label>Duration (min) <input type="number" name="duration_minutes" min="0" max="1440"></label>
-      <label>Notes <input type="text" name="notes" placeholder="optional"></label>
-      <button type="submit">Add</button>
-    </form>
-  </div>
-
-  <div class="card wide">
-    <h3>Weight Trend</h3>
-    {% if sparkline_svg %}
-      {{ sparkline_svg | safe }}
-    {% else %}
-      <p class="muted">Log at least 2 weight entries to see a trend.</p>
-    {% endif %}
-  </div>
-
-  <div class="card wide">
-    <h3>Weight History</h3>
+<div class="grid">
+  <section class="card">
+    <h2>Weight entries</h2>
     {% if weights %}
-      <div class="table-scroll">
-      <table class="table">
-        <thead><tr><th>Date</th><th>Weight (kg)</th><th></th></tr></thead>
-        <tbody>
-        {% for w in weights %}
-          <tr>
-            <td>{{ w.date }}</td>
-            <td>{{ w.weight_kg }}</td>
-            <td>
-              <form method="post" action="{{ url_for('delete_weight', entry_id=w.id) }}" data-confirm="Delete the {{ w.weight_kg }}kg entry from {{ w.date }}?">
-                <button class="btn-icon" title="Delete">🗑️</button>
-              </form>
-            </td>
-          </tr>
-        {% endfor %}
-        </tbody>
-      </table>
-      </div>
-    {% else %}
-      <p class="muted">No weight entries yet.</p>
-    {% endif %}
-  </div>
-
-  <div class="card wide">
-    <h3>Activity History</h3>
+      <div class="table-scroll tall" tabindex="0"><table class="table">
+        <thead><tr><th>Date</th><th>Weight</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>{% for w in weights %}<tr><td>{{ w.date | nicedate }}</td><td>{{ w.weight_kg }} kg</td><td>{{ delete_btn(url_for('delete_weight', entry_id=w.id), 'Delete ' ~ w.weight_kg ~ ' kg from ' ~ w.date ~ '?', 'Delete entry') }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    {% else %}<p class="muted">No entries yet.</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>Activities</h2>
     {% if sessions %}
-      <div class="table-scroll">
-      <table class="table">
-        <thead><tr><th>Date</th><th>Type</th><th>Duration</th><th>Notes</th><th></th></tr></thead>
-        <tbody>
-        {% for s in sessions %}
-          <tr>
-            <td>{{ s.date }}</td>
-            <td>{{ s.type }}</td>
-            <td>{{ s.duration_minutes or '—' }} min</td>
-            <td class="muted">{{ s.notes or '' }}</td>
-            <td>
-              <form method="post" action="{{ url_for('delete_session', session_id=s.id) }}" data-confirm="Delete this {{ s.type }} session from {{ s.date }}?">
-                <button class="btn-icon" title="Delete">🗑️</button>
-              </form>
-            </td>
-          </tr>
-        {% endfor %}
-        </tbody>
-      </table>
-      </div>
-    {% else %}
-      <p class="muted">No activity logged yet.</p>
-    {% endif %}
-  </div>
+      <div class="table-scroll tall" tabindex="0"><table class="table">
+        <thead><tr><th>Date</th><th>Type</th><th>Time</th><th>Notes</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>{% for s in sessions %}<tr><td>{{ s.date | nicedate }}</td><td>{{ s.type }}</td><td>{{ s.duration_minutes ~ ' min' if s.duration_minutes else '' }}</td><td class="muted">{{ s.notes or '' }}</td><td>{{ delete_btn(url_for('delete_session', session_id=s.id), 'Delete this ' ~ s.type ~ ' session from ' ~ s.date ~ '?', 'Delete activity') }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    {% else %}<p class="muted">Nothing logged yet.</p>{% endif %}
+  </section>
 </div>
 {% endblock %}
-
-{% block scripts %}
-<style>
-.settings-fields input[readonly] {
-  opacity: .6;
-  cursor: default;
-}
-.settings-fields select.settings-locked-field {
-  opacity: .6;
-  cursor: default;
-  pointer-events: none;
-}
-</style>
-<script nonce="{{ csp_nonce() }}">
-// Same Save→Edit lock as the Settings page: a form that already has saved
-// values renders read-only with an "Edit" button instead of a permanent
-// "Save" button. Clicking Edit unlocks the fields; submitting reloads the
-// page, which re-locks against the freshly saved values.
-document.querySelectorAll('.settings-form').forEach((form) => {
-  const fieldWrap = form.querySelector('.settings-fields');
-  const btn = form.querySelector('.settings-save-btn');
-  if (!fieldWrap || !btn) return;
-
-  const fields = fieldWrap.querySelectorAll('input, select');
-  const hasSavedValue = Array.from(fields).some(
-    (el) => el.value != null && String(el.value).trim() !== ''
-  );
-
-  function lock() {
-    fields.forEach((el) => {
-      if (el.tagName === 'SELECT') {
-        el.classList.add('settings-locked-field');
-        el.setAttribute('tabindex', '-1');
-      } else {
-        el.setAttribute('readonly', 'readonly');
-      }
-    });
-    btn.textContent = 'Edit';
-    btn.classList.add('secondary');
-    btn.type = 'button';
-  }
-
-  function unlock() {
-    fields.forEach((el) => {
-      el.classList.remove('settings-locked-field');
-      el.removeAttribute('readonly');
-      el.removeAttribute('tabindex');
-    });
-    btn.textContent = 'Save';
-    btn.classList.remove('secondary');
-    btn.type = 'submit';
-    if (fields[0]) fields[0].focus();
-  }
-
-  btn.addEventListener('click', (e) => {
-    if (btn.type === 'button') {
-      e.preventDefault();
-      unlock();
-    }
-    // type === 'submit' → let the click submit the form normally
-  });
-
-  if (hasSavedValue) lock();
-});
-</script>
-{% endblock %}
+{% block scripts %}{% include "_settings_lock.html" %}{% endblock %}

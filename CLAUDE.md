@@ -96,6 +96,8 @@ CHAT_HISTORY.md is the log.
 - New DB tables (e.g. `note_images`) rely on the app's existing
   create-tables-on-startup behavior in `db.py` — no manual migration step
   needed after a deploy.
-- UI additions match the existing dark theme's CSS variables (`--ink`,
-  `--muted`, `--border`, `--surface`, `--violet`, etc. — see `:root` in
-  `static/style.css`) rather than introducing new colors.
+- UI additions follow `DESIGN.md`: use the tokens at the top of
+  `static/style.css` rather than new colors, icons from the sprite via
+  `{{ icon('name') }}` rather than emoji, and one primary button per view.
+- No inline event handlers (`onclick=`, `onchange=`). The CSP blocks them
+  silently. Use the `data-*` behaviours listed in `DESIGN.md`.

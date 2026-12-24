@@ -1,85 +1,62 @@
 {% extends "base.html" %}
-{% block title %}Habits — Life Hub{% endblock %}
-{% block meta_description %}Build and track daily habits with streaks in Life Hub.{% endblock %}
+{% from "_macros.html" import tick, delete_btn with context %}
+{% block title %}Habits | LifeHub{% endblock %}
+{% block meta_description %}Tick off habits, see your last two weeks and keep a streak going.{% endblock %}
 {% block content %}
-<h1>Habits</h1>
-
-<div class="card">
-  <h3>New Habit</h3>
-  <form method="post" action="{{ url_for('add_habit') }}" class="inline-form">
-    <label>Title <input type="text" name="title" placeholder="e.g. Learn French for 50 min" required></label>
-    <label>Frequency
-      <select name="frequency" onchange="document.getElementById('new-habit-day-field').style.display = this.value==='weekly' ? 'flex' : 'none';">
-        <option value="daily">Daily</option>
-        <option value="weekly">Weekly</option>
-        <option value="monthly">Monthly</option>
-      </select>
-    </label>
-    <label>Remind me at (optional)
-      <select name="reminder_hour">
-        <option value="">No reminder</option>
-        {% for h in range(24) %}
-          <option value="{{ h }}">{{ h | hour12 }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label id="new-habit-day-field" style="display:none;">On day
-      <select name="reminder_day">
-        {% for d in range(7) %}
-          <option value="{{ d }}">{{ d | weekday_name }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <button type="submit">Add</button>
-  </form>
-  <p class="muted" style="margin-top:8px;">Leave blank to just get lumped into the general evening check-in instead, set in Settings.</p>
+<div class="page-head">
+  <div><h1>Habits</h1><p>Each square is a day. Tap one to fill in a day you forgot to tick.</p></div>
+  <div class="page-actions"><button type="button" data-reveal="#add">{{ icon('plus') }}New habit</button></div>
 </div>
 
-{% for group_name, group_freq in [('Daily', 'daily'), ('Weekly', 'weekly'), ('Monthly', 'monthly')] %}
+<section class="card" id="add" {{ 'hidden' if status }}>
+  <h3>New habit</h3>
+  <form method="post" action="{{ url_for('add_habit') }}" class="inline-form">
+    <label class="grow">What do you want to do? <input type="text" name="title" placeholder="Read for 20 minutes" maxlength="200" required></label>
+    <label>How often
+      <select name="frequency"><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every month</option></select>
+    </label>
+    <label>Remind me at <select name="reminder_hour"><option value="">Evening summary only</option>{% for h in range(24) %}<option value="{{ h }}">{{ h | hour12 }}</option>{% endfor %}</select></label>
+    <label data-show-when="frequency=weekly" hidden>On <select name="reminder_day">{% for d in range(7) %}<option value="{{ d }}">{{ d | weekday_name }}</option>{% endfor %}</select></label>
+    <button type="submit">Add habit</button>
+  </form>
+</section>
+
+{% for group_name, group_freq, unit in [('Every day', 'daily', 'day'), ('Every week', 'weekly', 'week'), ('Every month', 'monthly', 'month')] %}
   {% set items = status | selectattr('habit.frequency', 'equalto', group_freq) | list %}
   {% if items %}
-    <div class="card wide">
-      <h3>{{ group_name }}</h3>
+    <section class="card">
+      <div class="card-head"><h2>{{ group_name }}</h2><span class="muted">{{ items | selectattr('done') | list | length }} of {{ items | length }} done {{ {'daily': 'today', 'weekly': 'this week', 'monthly': 'this month'}[group_freq] }}</span></div>
       <ul class="checklist interactive">
         {% for hs in items %}
-          <li class="{{ 'done' if hs.done }}" data-item-id="habit-{{ hs.habit.id }}">
-            <form method="post" action="{{ url_for('uncheck_habit' if hs.done else 'checkin_habit', habit_id=hs.habit.id) }}" class="checkbox-form"
-                  data-check-url="{{ url_for('checkin_habit', habit_id=hs.habit.id) }}" data-uncheck-url="{{ url_for('uncheck_habit', habit_id=hs.habit.id) }}">
-              <button type="submit" class="checkbox-btn {{ 'checked' if hs.done }}" aria-label="{{ 'Mark not done' if hs.done else 'Mark done' }}"></button>
-            </form>
-            <span>{{ hs.habit.title }}</span>
-            {% if hs.streak > 0 %}<span class="streak-badge">🔥 {{ hs.streak }}</span>{% endif %}
+          <li class="habit-row {{ 'done' if hs.done }}" id="habit-{{ hs.habit.id }}" data-item-id="habit-{{ hs.habit.id }}" data-day-url="{{ url_for('set_habit_day', habit_id=hs.habit.id) }}">
+            {{ tick(url_for('checkin_habit', habit_id=hs.habit.id), url_for('uncheck_habit', habit_id=hs.habit.id), hs.done) }}
+            <span class="check-main"><span>{{ hs.habit.title }}</span>
+              <span class="sub"><span data-streak="{{ hs.streak - (1 if hs.done else 0) }}" {{ 'hidden' if hs.streak < 1 }}><b>{{ hs.streak }}</b> {{ unit }} streak, </span>best {{ hs.best }}</span>
+            </span>
+            <div class="dots" role="group" aria-label="Recent {{ unit }}s for {{ hs.habit.title }}">
+              {% for p in hs.recent %}
+                {% if p.current %}<span class="now {{ 'on' if p.done }}" title="Now"></span>
+                {% else %}<button type="button" class="{{ 'on' if p.done }}" data-date="{{ p.date }}" data-label="{{ p.label }}" aria-pressed="{{ 'true' if p.done else 'false' }}" aria-label="{{ p.label }}" title="{{ p.label }}, {{ 'done' if p.done else 'not done' }}"></button>{% endif %}
+              {% endfor %}
+            </div>
             <form method="post" action="{{ url_for('set_habit_reminder', habit_id=hs.habit.id) }}" class="habit-reminder-form" data-autosave>
               {% if group_freq == 'weekly' %}
-                <select name="reminder_day"
-                        aria-label="Reminder day for {{ hs.habit.title }}"
-                        title="Which day of the week to remind you, if not done — blank uses the shared week-end-day setting">
-                  <option value="" {{ 'selected' if hs.habit.reminder_day is none }}>(week-end day)</option>
-                  {% for d in range(7) %}
-                    <option value="{{ d }}" {{ 'selected' if hs.habit.reminder_day == d }}>{{ d | weekday_name }}</option>
-                  {% endfor %}
+                <select name="reminder_day" aria-label="Reminder day for {{ hs.habit.title }}">
+                  <option value="" {{ 'selected' if hs.habit.reminder_day is none }}>Last day of week</option>
+                  {% for d in range(7) %}<option value="{{ d }}" {{ 'selected' if hs.habit.reminder_day == d }}>{{ d | weekday_name }}</option>{% endfor %}
                 </select>
               {% endif %}
-              <select name="reminder_hour"
-                      aria-label="Reminder time for {{ hs.habit.title }}"
-                      title="Time to remind you if not done, blank = use the general evening check-in">
-                <option value="" {{ 'selected' if hs.habit.reminder_hour is none }}>No reminder</option>
-                {% for h in range(24) %}
-                  <option value="{{ h }}" {{ 'selected' if hs.habit.reminder_hour == h }}>{{ h | hour12 }}</option>
-                {% endfor %}
+              <select name="reminder_hour" aria-label="Reminder time for {{ hs.habit.title }}" title="When to remind you if it isn't done">
+                <option value="" {{ 'selected' if hs.habit.reminder_hour is none }}>No set time</option>
+                {% for h in range(24) %}<option value="{{ h }}" {{ 'selected' if hs.habit.reminder_hour == h }}>{{ h | hour12 }}</option>{% endfor %}
               </select>
               <span class="save-indicator" aria-live="polite"></span>
             </form>
-            <form method="post" action="{{ url_for('delete_habit', habit_id=hs.habit.id) }}" class="delete-form" data-confirm="Delete {{ hs.habit.title }}? Its streak history will be lost.">
-              <button class="btn-icon" title="Remove habit">🗑️</button>
-            </form>
+            {{ delete_btn(url_for('delete_habit', habit_id=hs.habit.id), 'Delete ' ~ hs.habit.title ~ '?', 'Delete habit', note='Its history and streak go with it.') }}
           </li>
         {% endfor %}
       </ul>
-    </div>
+    </section>
   {% endif %}
 {% endfor %}
-{% if not status %}
-  <p class="muted">No habits yet — add one above.</p>
-{% endif %}
 {% endblock %}

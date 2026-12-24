@@ -1,0 +1,19 @@
+{# What's left this month and per day. Needs `money`, `currency`. #}
+{% if money.base %}
+  <div class="safe">
+    {% if money.left >= 0 %}
+      <p class="figure">{{ money.per_day | money }} <small>{{ currency }} a day</small></p>
+      <p class="muted">{{ money.left | money }} left for {{ money.days_left }} day{{ 's' if money.days_left != 1 }}, after spending{% if money.bills %} and {{ money.bills | money }} in bills still to come{% endif %}</p>
+    {% else %}
+      <p class="figure net-negative">{{ (-money.left) | money }} <small>{{ currency }} over</small></p>
+      <p class="muted">You've spent more than this month's {{ 'income' if money.basis == 'income' else 'limits' }}{% if money.bills %}, counting {{ money.bills | money }} in bills still to come{% endif %}</p>
+    {% endif %}
+    <div class="budget-bar-track"><div class="budget-bar-fill {{ 'over' if money.left < 0 }}" data-target-pct="{{ money.pct }}"></div></div>
+    <p class="muted">{{ money.spent | money }} spent of {{ money.base | money }} {{ 'income' if money.basis == 'income' else 'in limits' }}{% if money.prev_spent %}. {% set diff = money.spent - money.prev_spent %}{{ diff | abs | money }} {{ 'more' if diff > 0 else 'less' }} than by this day last month{% endif %}</p>
+  </div>
+{% elif money.spent %}
+  <p><span class="stat-value">{{ money.spent | money }}<small>{{ currency }} spent</small></span></p>
+  <p class="muted">Log this month's income or set a category limit, and this shows what you can spend per day.</p>
+{% else %}
+  <p class="muted">Nothing logged this month yet. Press Add and type something like "350 lunch".</p>
+{% endif %}

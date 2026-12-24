@@ -1,3 +1,4 @@
+import hmac
 import logging
 import os
 import re
@@ -18,6 +19,7 @@ from flask import (
 )
 from flask_cors import CORS
 from flask_wtf import CSRFProtect
+from markupsafe import Markup
 from flask_wtf.csrf import CSRFError, generate_csrf
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -25,10 +27,12 @@ from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 from werkzeug.security import generate_password_hash
 
 import ai
+import capture
 import common_exercises
 import config
 import crypto
 import db
+import insights
 import nutrition_api
 import nutrition_calc
 import scheduler
@@ -123,6 +127,62 @@ limiter = Limiter(get_remote_address, app=app, storage_uri="memory://", default_
 # fetch a fresh copy after each deploy instead of serving a stale cached
 # style.css/app.js for up to 12 hours (Flask's default static cache time).
 app.jinja_env.globals["asset_version"] = str(int(time.time()))
+
+
+def icon(name: str, cls: str = "") -> Markup:
+    """{{ icon('trash-2') }} in any template: one line icon from the sprite in
+    static/icons.svg. Decorative by default; the control around it carries
+    the accessible name."""
+    href = url_for("static", filename="icons.svg", v=app.jinja_env.globals["asset_version"])
+    return Markup('<svg class="ico {}" aria-hidden="true"><use href="{}#{}"></use></svg>').format(cls, href, name)
+
+
+app.jinja_env.globals["icon"] = icon
+
+
+@app.template_filter("money")
+def _money(value):
+    """12345.6 -> 12,346. One number format everywhere."""
+    return f"{round(value or 0):,}"
+
+
+@app.template_filter("nicedate")
+def _nice_date(value, style="short"):
+    """'2026-12-24' or a date -> 'Thu 24 Dec' (adds the year when it's
+    more than about six months away). Anything unparseable is shown as it is."""
+    try:
+        d = value if isinstance(value, date) else date.fromisoformat(str(value))
+    except ValueError:
+        return value
+    text = f"{d.strftime('%a')} {d.day} {d.strftime('%b')}"
+    return text if abs((d - date.today()).days) < 200 else f"{text} {d.year}"
+
+
+@app.template_filter("dayspan")
+def _day_span(value, today):
+    """How far a date is from today, in words."""
+    try:
+        d = value if isinstance(value, date) else date.fromisoformat(str(value))
+    except ValueError:
+        return ""
+    n = (d - (today if isinstance(today, date) else date.fromisoformat(str(today)))).days
+    if n == 0:
+        return "today"
+    if n in (1, -1):
+        return "tomorrow" if n == 1 else "yesterday"
+    return f"in {n} days" if n > 0 else f"{-n} days ago"
+
+
+@app.template_filter("weburl")
+def _web_url(value):
+    """A saved 'netflix.com' has to open as a site, not as a page inside
+    LifeHub. Anything that isn't http(s) gets no link."""
+    value = (value or "").strip()
+    if re.match(r"^https?://", value, re.I):
+        return value
+    if re.match(r"^[a-z][a-z0-9+.-]*:", value, re.I) and not re.match(r"^[\w.-]+:\d+", value):
+        return ""
+    return f"https://{value}" if value else ""
 
 
 def _hour12(hour):
@@ -233,7 +293,7 @@ def handle_unexpected_error(e):
 # Public routes: no session required. Everything else demands a logged-in
 # user, since the app is now open for anyone to sign up and use — there's
 # no longer a shared APP_ACCESS_TOKEN gate in front of it.
-_PUBLIC_ENDPOINTS = {"home", "healthz", "login", "login_2fa", "register", "forgot_password", "reset_password", "verify_email", "static"}
+_PUBLIC_ENDPOINTS = {"home", "healthz", "login", "login_2fa", "register", "forgot_password", "reset_password", "verify_email", "static", "cron_tick", "service_worker"}
 
 
 @app.before_request
@@ -415,9 +475,18 @@ def inject_csp_nonce():
 
 
 @app.context_processor
+def inject_scene():
+    """The hill paths for the sign-in and landing pages, and the person's own
+    date for the scripts (the browser's clock may be in another timezone)."""
+    today = scheduler.today_local(g.user_id) if g.get("user_id") else date.today()
+    return {"hills": (insights.BACK_HILL, insights.MID_HILL, insights.FRONT_HILL), "app_today": today.isoformat(),
+            "scene_flowers": insights.flower_spots([{"key": None, "done": True}] * 9)}
+
+
+@app.context_processor
 def inject_current_year():
     """Makes {{ current_year }} available in every template — currently
-    just the app footer, so it doesn't go stale."""
+    just the landing page footer, so it doesn't go stale."""
     return {"current_year": datetime.now(timezone.utc).year}
 
 
@@ -599,7 +668,7 @@ def login_2fa():
     _finish_login(user, remember)
     if used_backup_code:
         remaining = db.count_unused_backup_codes(user["id"])
-        flash(f"Logged in with a backup code — {remaining} left. Generate new ones from Settings when you can.")
+        flash(f"Logged in with a backup code — {remaining} left. Make new ones from Profile when you can.")
     return _post_login_response(user, next_path, want_admin)
 
 
@@ -714,24 +783,24 @@ def _start_email_verification(user_id: int, email: str) -> None:
     """
     if not config.RESEND_API_KEY:
         db.mark_email_verified(user_id)
-        flash("Welcome to Life Hub!")
+        flash("Welcome to LifeHub!")
         return
 
     token = db.create_email_verification(user_id)
     verify_link = f"{config.APP_BASE_URL.rstrip('/')}{url_for('verify_email', token=token)}"
     ok, err = _send_verification_email(email, verify_link)
     if ok:
-        flash("Welcome to Life Hub! Check your email to verify your account.")
+        flash("Welcome to LifeHub! Check your email to verify your account.")
     else:
         logger.error("Failed to send verification email to %s: %s", email, err)
-        flash("Welcome to Life Hub! We couldn't send a verification email right now — you can resend it from Settings.")
+        flash("Welcome to LifeHub! We couldn't send a confirmation email just now. You can resend it from Profile.")
 
 
 @app.route("/verify-email/<token>")
 def verify_email(token):
     v = db.get_email_verification(token)
     if not v or v["used_at"] or v["expires_at"] < db.now():
-        flash("That verification link is invalid or has expired — you can request a new one from Settings.")
+        flash("That verification link is invalid or has expired — you can request a new one from Profile.")
         return redirect(url_for("dashboard") if g.user_id else url_for("login"))
 
     db.mark_email_verified(v["user_id"])
@@ -817,7 +886,7 @@ def _send_verification_email(to_email: str, verify_link: str):
         to_email=to_email,
         subject="Verify your Life Hub email",
         body=(
-            f"Welcome to Life Hub! Please verify your email address to finish setting up your account.\n\n"
+            f"Welcome to LifeHub! Please verify your email address to finish setting up your account.\n\n"
             f"Verify your email: {verify_link}\n\n"
             f"This link expires in 48 hours. If you didn't create this account, you can ignore this email."
         ),
@@ -907,7 +976,9 @@ def no_cache_static(resp):
 # still blocked.
 _B2_HOST = urllib.parse.urlparse(config.R2_ENDPOINT_URL).netloc if config.R2_ENDPOINT_URL else ""
 
-_IMG_SRC = "img-src 'self' data:" + (f" https://{_B2_HOST}" if _B2_HOST else "")
+# blob: lets the upload forms preview a just-picked file (URL.createObjectURL)
+# in the vault and notes pages; it only covers files already in the browser.
+_IMG_SRC = "img-src 'self' data: blob:" + (f" https://{_B2_HOST}" if _B2_HOST else "")
 
 
 def _build_csp(nonce: str) -> str:
@@ -924,10 +995,11 @@ def _build_csp(nonce: str) -> str:
     # style attribute with a class, which is separate follow-up work.
     return "; ".join([
         "default-src 'self'",
-        f"script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net 'nonce-{nonce}'",
-        "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'",
-        "font-src 'self' https://fonts.gstatic.com",
+        f"script-src 'self' 'nonce-{nonce}'",
+        "style-src 'self' 'unsafe-inline'",
+        "font-src 'self'",
         _IMG_SRC,
+        "media-src 'self' blob:",   # notes voice-note preview plays a local blob
         "connect-src 'self'",   # all fetch()/sendBeacon calls in app.js are same-origin
         "frame-ancestors 'none'",  # modern equivalent of X-Frame-Options: DENY
         "base-uri 'self'",
@@ -972,7 +1044,8 @@ def _ensure_csrf_tokens(html):
 
 @app.after_request
 def inject_csrf_tokens(resp):
-    if resp.content_type and resp.content_type.startswith("text/html"):
+    # Static files (offline.html) stream straight from disk and hold no forms.
+    if resp.content_type and resp.content_type.startswith("text/html") and not resp.direct_passthrough:
         try:
             html = resp.get_data(as_text=True)
             patched = _ensure_csrf_tokens(html)
@@ -1049,35 +1122,6 @@ def bmi_category_slug(bmi: float) -> str:
     return bmi_category(bmi).lower()
 
 
-def weight_sparkline_svg(weights_desc, width=560, height=90, pad=10) -> str | None:
-    """weights_desc: rows ordered most-recent-first (as queried). Renders oldest
-    to newest, left to right."""
-    weights_asc = list(reversed(weights_desc))
-    if len(weights_asc) < 2:
-        return None
-    vals = [w["weight_kg"] for w in weights_asc]
-    lo, hi = min(vals), max(vals)
-    rng = (hi - lo) or 1
-    n = len(vals)
-
-    def px(i):
-        return pad + i * (width - 2 * pad) / (n - 1)
-
-    def py(v):
-        return height - pad - (v - lo) * (height - 2 * pad) / rng
-
-    points = " ".join(f"{px(i):.1f},{py(v):.1f}" for i, v in enumerate(vals))
-    dots = "".join(
-        f'<circle cx="{px(i):.1f}" cy="{py(v):.1f}" r="3" fill="#2f6f5e" />'
-        for i, v in enumerate(vals)
-    )
-    return (
-        f'<svg viewBox="0 0 {width} {height}" class="sparkline" preserveAspectRatio="none">'
-        f'<polyline points="{points}" fill="none" stroke="#2f6f5e" stroke-width="2.5" '
-        f'stroke-linejoin="round" stroke-linecap="round"/>{dots}</svg>'
-    )
-
-
 def get_or_create_profile(conn, user_id):
     profile = conn.execute("SELECT * FROM profile WHERE user_id = ?", (user_id,)).fetchone()
     if profile is None:
@@ -1114,55 +1158,209 @@ def healthz():
 @login_required
 def dashboard():
     user_id = g.user_id
-    today = scheduler.today_local(user_id).isoformat()
+    today_d = scheduler.today_local(user_id)
+    today = today_d.isoformat()
     with db.get_conn() as conn:
         profile = get_or_create_profile(conn, user_id)
-        latest_weight = conn.execute(
-            "SELECT * FROM weight_entries WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT 1",
+        weights = conn.execute(
+            "SELECT * FROM weight_entries WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT 30",
             (user_id,),
-        ).fetchone()
-        # "Upcoming" is capped at a real window instead of just "whatever
-        # the next 5 active reminders are, however far off" — otherwise a
-        # to-do due 6 months from now would happily fill this list (and
-        # the empty state below would then never honestly say "nothing
-        # due soon"). No lower bound: an overdue reminder still counts as
-        # due, arguably more urgently than "soon".
+        ).fetchall()
+        # Due today or overdue goes in the Today list; the next 14 days go
+        # under "Coming up". An overdue one stays until it's dealt with.
+        due_now = conn.execute(
+            "SELECT * FROM reminders WHERE user_id = ? AND active = 1 AND date(next_due) <= date(?) "
+            "ORDER BY date(next_due)", (user_id, today),
+        ).fetchall()
         upcoming_reminders = conn.execute(
             "SELECT * FROM reminders WHERE user_id = ? AND active = 1 "
-            "AND date(next_due) <= date(?, '+14 days') "
+            "AND date(next_due) > date(?) AND date(next_due) <= date(?, '+14 days') "
             "ORDER BY date(next_due) LIMIT 5",
-            (user_id, today),
+            (user_id, today, today),
         ).fetchall()
+        open_todos = conn.execute(
+            "SELECT * FROM todos WHERE user_id = ? AND done = 0 ORDER BY created_at LIMIT 5", (user_id,)
+        ).fetchall()
+        open_todo_count = conn.execute(
+            "SELECT COUNT(*) AS c FROM todos WHERE user_id = ? AND done = 0", (user_id,)
+        ).fetchone()["c"]
         habits = conn.execute(
             "SELECT * FROM habits WHERE user_id = ? AND active = 1", (user_id,)
         ).fetchall()
         today_food = conn.execute(
             "SELECT * FROM food_log WHERE user_id = ? AND date = ?", (user_id, today)
         ).fetchall()
+        # Started today, no duration saved yet: offer to pick it back up.
+        open_workout = conn.execute(
+            "SELECT * FROM sessions WHERE user_id = ? AND lower(type) = 'gym' AND date = ? "
+            "AND duration_minutes IS NULL ORDER BY id DESC LIMIT 1", (user_id, today),
+        ).fetchone()
+        money = insights.month_money(conn, user_id, today_d)
 
+    latest_weight = weights[0] if weights else None
     bmi = bmi_of(latest_weight["weight_kg"], profile["height_cm"]) if latest_weight and profile["height_cm"] else None
 
-    habit_status = []
+    # Daily habits in the order of their reminder time, untimed ones after,
+    # then the weekly and monthly ones.
     status_by_id = scheduler.get_habit_status_batch(habits)
-    for h in habits:
-        s = status_by_id[h["id"]]
-        habit_status.append({"habit": h, "done": s["done"], "streak": s["streak"]})
+    rank = {"daily": 0, "weekly": 1, "monthly": 2}
+    habit_status = [
+        {"habit": h, "done": status_by_id[h["id"]]["done"], "streak": status_by_id[h["id"]]["streak"]}
+        for h in sorted(habits, key=lambda h: (
+            rank.get(h["frequency"], 3), h["reminder_hour"] if h["reminder_hour"] is not None else 24, h["title"].lower()))
+    ]
 
     totals = {"calories": 0.0, "protein_g": 0.0, "carbs_g": 0.0, "fat_g": 0.0, "fiber_g": 0.0}
     for f in today_food:
         for k in totals:
             totals[k] += f[k] * f["servings"]
 
-    next_up = _next_up_summary(user_id)
+    # One flower per thing that counts towards today: every daily habit, and
+    # whatever is due. Weekly/monthly habits join in once they're ticked.
+    flowers = [{"key": f"habit-{hs['habit']['id']}", "done": hs["done"]} for hs in habit_status
+               if hs["habit"]["frequency"] == "daily" or hs["done"]]
+    flowers += [{"key": f"due-{r['id']}", "done": False} for r in due_now]
+    now = insights.local_now(user_id)
+    hour = now.hour + now.minute / 60
 
     return render_template(
         "dashboard.html",
         profile=profile, latest_weight=latest_weight, bmi=bmi,
         bmi_category=bmi_category(bmi) if bmi else None,
         bmi_category_slug=bmi_category_slug(bmi) if bmi else None,
-        upcoming_reminders=upcoming_reminders, habit_status=habit_status,
-        totals=totals, next_up=next_up,
+        weight_chart=insights.weight_chart(weights),
+        due_now=due_now, upcoming_reminders=upcoming_reminders,
+        open_todos=open_todos, open_todo_count=open_todo_count,
+        habit_status=habit_status, open_workout=open_workout, money=money,
+        currency=db.get_setting(user_id, "currency", "ETB") or "ETB",
+        goal_calories=_goal_calories(user_id),
+        totals=totals, next_up=_next_up_summary(user_id, skip_due_today=True), today=today_d,
+        ethiopian=insights.ethiopian_date(today_d) if insights.show_ethiopian(user_id) else None,
+        flowers=insights.flower_spots(flowers), flower_total=len(flowers),
+        flower_done=sum(1 for f in flowers if f["done"]),
+        phase=insights.day_phase(hour), hour=round(hour, 2),
     )
+
+
+def _goal_calories(user_id):
+    """Only a target the person set themselves; the computed one needs the
+    whole Nutrition query and lives on that page."""
+    try:
+        return float(db.get_setting(user_id, "nutrition_goal_calories") or 0) or None
+    except ValueError:
+        return None
+
+
+# ── Quick capture, search, weekly review ─────────────────────────────────
+
+@app.route("/capture/preview")
+@login_required
+def capture_preview():
+    entry = capture.parse(request.args.get("text", ""), g.user_id, request.args.get("kind"))
+    return jsonify(ok=True, entry=entry)
+
+
+@app.route("/capture", methods=["POST"])
+@login_required
+def capture_add():
+    """Adds one plain-sentence entry. JSON from the command bar, or a normal
+    form post (which flashes and goes back) if scripts aren't running."""
+    data = request.get_json(silent=True) if request.is_json else request.form
+    data = data or {}
+    entry = capture.parse(str(data.get("text", "")), g.user_id, data.get("kind"))
+    try:
+        kind, row_id = capture.commit(entry, g.user_id)
+    except ValueError as exc:
+        if request.is_json:
+            return jsonify(ok=False, error=str(exc)), 400
+        flash(str(exc))
+        return redirect(url_for("dashboard"))
+    message = _capture_message(entry)
+    if request.is_json:
+        return jsonify(ok=True, message=message, kind=kind, id=row_id, url=_capture_url(kind, entry))
+    flash(message)
+    return redirect(url_for("dashboard"))
+
+
+def _capture_message(e):
+    k = e["kind"]
+    if k in ("expense", "income"):
+        what = f"{k} of {e['amount']:,.0f} {e['currency']}"
+        return f"Added {what}: {e['title']}" if e["title"] else f"Added {what}"
+    if k == "todo":
+        return f"Added to-do: {e['title']}" + (f", due {_nice_date(e['date'])}" if e["date"] else "")
+    if k == "food":
+        return f"Logged {e['grams']:.0f} g of {e['title']}, {e['calories']} kcal"
+    return {"note": "Saved note", "habit": f"Added {e.get('frequency', '')} habit", "weight": "Logged weight"}[k] + f": {e['title']}"
+
+
+def _capture_url(kind, e):
+    if kind == "food":
+        return url_for("nutrition_meal", meal=e["meal"], date=e["date"])
+    if kind in ("expense", "income"):
+        return url_for("budget", month=e["date"][:7])
+    return url_for({"todo": "reminders", "reminder": "reminders", "note": "notes", "habit": "habits", "weight": "health"}[kind])
+
+
+@app.route("/capture/undo", methods=["POST"])
+@login_required
+def capture_undo():
+    data = request.get_json(silent=True) or {}
+    try:
+        row_id = int(data.get("id"))
+    except (TypeError, ValueError):
+        return jsonify(ok=False), 400
+    return jsonify(ok=capture.undo(data.get("kind"), row_id, g.user_id))
+
+
+@app.route("/search")
+@login_required
+def search():
+    results = insights.search(g.user_id, request.args.get("q", ""))
+    for r in results:
+        r["url"] = url_for(r.pop("endpoint"), **r.pop("args")) + r.pop("anchor")
+    return jsonify(results=results)
+
+
+@app.route("/review")
+@login_required
+def review():
+    offset = max(min(request.args.get("week", 0, type=int), 0), -520)
+    week = insights.week_review(g.user_id, offset)
+    return render_template(
+        "review.html", week=week, today=scheduler.today_local(g.user_id),
+        currency=db.get_setting(g.user_id, "currency", "ETB") or "ETB",
+        ethiopian=(insights.ethiopian_date(week["start"]), insights.ethiopian_date(week["end"]))
+        if insights.show_ethiopian(g.user_id) else None,
+    )
+
+
+@app.route("/review/note", methods=["POST"])
+@login_required
+def review_note():
+    """The one-line reflection at the end of the review, kept as a note
+    dated to the end of that week so it also shows on the calendar."""
+    body = request.form.get("body", "").strip()[:2000]
+    offset = max(min(request.form.get("week", 0, type=int), 0), -520)
+    if body:
+        today = scheduler.today_local(g.user_id)
+        start = today - timedelta(days=today.weekday()) + timedelta(weeks=offset)
+        linked = min(start + timedelta(days=6), today)
+        with db.get_conn() as conn:
+            conn.execute(
+                "INSERT INTO notes (user_id, title, body, linked_date, recurrence, created_at, updated_at) VALUES (?,?,?,?,'once',?,?)",
+                (g.user_id, f"Week of {start.day} {start.strftime('%B')}", body, linked.isoformat(), db.now(), db.now()),
+            )
+        flash("Saved to Notes. See you next week.")
+    return redirect(url_for("review", week=offset))
+
+
+@app.route("/sw.js")
+def service_worker():
+    """Has to be served from the root so it can cover the whole site."""
+    resp = send_from_directory(app.static_folder, "sw.js", mimetype="text/javascript")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
 
 
 # ── Health ───────────────────────────────────────────────────────────────
@@ -1194,8 +1392,8 @@ def health():
         "health.html", profile=profile, weights=weights, sessions=sessions,
         bmi=bmi, bmi_category=bmi_category(bmi) if bmi else None,
         bmi_category_slug=bmi_category_slug(bmi) if bmi else None,
-        today=date.today().isoformat(),
-        sparkline_svg=weight_sparkline_svg(weights),
+        today=scheduler.today_local(g.user_id).isoformat(),
+        weight_chart=insights.weight_chart(weights),
     )
 
 
@@ -1218,7 +1416,7 @@ def set_height():
 @app.route("/health/weight", methods=["POST"])
 @login_required
 def add_weight():
-    d = request.form.get("date") or date.today().isoformat()
+    d = request.form.get("date") or scheduler.today_local(g.user_id).isoformat()
     w = _clamped(request.form.get("weight_kg", type=float), 1, 500)
     if w:
         with db.get_conn() as conn:
@@ -1243,7 +1441,7 @@ def delete_weight(entry_id):
 @app.route("/health/session", methods=["POST"])
 @login_required
 def add_session():
-    d = request.form.get("date") or date.today().isoformat()
+    d = request.form.get("date") or scheduler.today_local(g.user_id).isoformat()
     stype = request.form.get("type", "").strip()
     duration = request.form.get("duration_minutes", type=int)
     notes = request.form.get("notes", "").strip()
@@ -1312,7 +1510,7 @@ def update_session_meta(session_id):
     # Lets a session's date/duration/notes be filled in after the fact —
     # used on the workout log page, since a workout's duration isn't known
     # until it's over and "Start Workout" no longer asks for it up front.
-    d = request.form.get("date") or date.today().isoformat()
+    d = request.form.get("date") or scheduler.today_local(g.user_id).isoformat()
     duration = request.form.get("duration_minutes", type=int)
     notes = request.form.get("notes", "").strip()
     with db.get_conn() as conn:
@@ -1359,7 +1557,7 @@ def workouts_page():
         # opened the workout.
         sessions_view = []
         hidden_empty_count = 0
-        today = date.today()
+        today = scheduler.today_local(g.user_id)
         today_iso = today.isoformat()
         # For the "use the day name instead of the date if it's this
         # week" ask below — always the actual current Sun-Sat week,
@@ -1392,7 +1590,7 @@ def workouts_page():
                 "set_count": sum(len(item["sets"]) for item in exercises),
                 "pr_count": pr_count,
             })
-        this_month = date.today().strftime("%Y-%m")
+        this_month = scheduler.today_local(g.user_id).strftime("%Y-%m")
         workouts_this_month = sum(1 for s in gym_sessions if s["date"].startswith(this_month))
 
         # Weekly Activity: one Sun-Sat week at a time, a bar per day, with
@@ -1403,7 +1601,7 @@ def workouts_page():
         # client-side JS instead of a server round trip per click. The
         # `week_offset`-driven server render below is what still happens
         # on first load and is the no-JS fallback.
-        today = date.today()
+        today = scheduler.today_local(g.user_id)
         this_sunday = today - timedelta(days=(today.weekday() + 1) % 7)
         week_start = this_sunday + timedelta(weeks=week_offset)
         week_end = week_start + timedelta(days=6)
@@ -1440,7 +1638,7 @@ def workouts_page():
         sessions=sessions_view,
         workouts_this_month=workouts_this_month,
         total_workouts=len(gym_sessions),
-        today=date.today().isoformat(),
+        today=scheduler.today_local(g.user_id).isoformat(),
         day_buckets=day_buckets,
         max_day_count=max_day_count,
         week_label=week_label,
@@ -1457,7 +1655,7 @@ def clear_empty_workouts():
     # the abandoned "Start Workout" clicks that workouts_page() hides
     # from the main list. Scoped to gym/no-exercises/no-duration/past-date
     # so it can never touch a real workout, even an unfinished-looking one.
-    today_iso = date.today().isoformat()
+    today_iso = scheduler.today_local(g.user_id).isoformat()
     user_id = g.user_id
     with db.get_conn() as conn:
         candidates = conn.execute(
@@ -1487,7 +1685,7 @@ def start_workout():
         cur = conn.execute(
             "INSERT INTO sessions (user_id, date, type, duration_minutes, notes, created_at) "
             "VALUES (?, ?, 'Gym', NULL, '', ?)",
-            (g.user_id, date.today().isoformat(), db.now()),
+            (g.user_id, scheduler.today_local(g.user_id).isoformat(), db.now()),
         )
         session_id = cur.lastrowid
     return redirect(url_for("workout_session", session_id=session_id))
@@ -1576,7 +1774,8 @@ def delete_workout_set(set_id):
 @login_required
 def nutrition():
     user_id = g.user_id
-    d = request.args.get("date") or date.today().isoformat()
+    today = scheduler.today_local(user_id)
+    d = request.args.get("date") or today.isoformat()
     with db.get_conn() as conn:
         log = conn.execute(
             "SELECT * FROM food_log WHERE user_id = ? AND date = ? ORDER BY id", (user_id, d)
@@ -1587,7 +1786,7 @@ def nutrition():
             "SELECT weight_kg FROM weight_entries WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT 1",
             (user_id,),
         ).fetchone()
-        week_ago = (date.today() - timedelta(days=7)).isoformat()
+        week_ago = (today - timedelta(days=7)).isoformat()
         session_count = conn.execute(
             "SELECT COUNT(*) AS c FROM sessions WHERE user_id = ? AND date >= ?", (user_id, week_ago)
         ).fetchone()["c"]
@@ -1612,7 +1811,7 @@ def nutrition():
         weight_kg=latest_weight["weight_kg"] if latest_weight else None,
         birth_date_str=profile["birth_date"],
         sex=profile["sex"],
-        today=date.today(),
+        today=today,
         session_count=session_count,
     )
 
@@ -1626,10 +1825,10 @@ def nutrition():
     }
 
     return render_template("nutrition.html", totals=totals, meal_summary=meal_summary,
-                            view_date=d, goals=goals, recommendation=recommendation)
+                            view_date=d, goals=goals, recommendation=recommendation, today=today)
 
 
-MEAL_LABELS = {"breakfast": "🍳 Breakfast", "lunch": "🥗 Lunch", "dinner": "🍽️ Dinner", "snack": "🍎 Snack"}
+MEAL_LABELS = {"breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "snack": "Snack"}
 
 
 @app.route("/nutrition/meal/<meal>")
@@ -1638,7 +1837,7 @@ def nutrition_meal(meal):
     user_id = g.user_id
     if meal not in MEAL_LABELS:
         return redirect(url_for("nutrition"))
-    d = request.args.get("date") or date.today().isoformat()
+    d = request.args.get("date") or scheduler.today_local(g.user_id).isoformat()
     with db.get_conn() as conn:
         entries = conn.execute(
             "SELECT * FROM food_log WHERE user_id = ? AND date = ? AND meal = ? ORDER BY id",
@@ -1669,7 +1868,7 @@ def nutrition_search():
 @login_required
 def log_food():
     user_id = g.user_id
-    d = request.form.get("date") or date.today().isoformat()
+    d = request.form.get("date") or scheduler.today_local(g.user_id).isoformat()
     grams = _clamped(request.form.get("grams", type=float), 1, 10000)
     if grams is not None:
         servings = grams / 100.0
@@ -1708,7 +1907,7 @@ def log_food():
 @login_required
 def delete_food_log(log_id):
     user_id = g.user_id
-    d = request.form.get("date") or date.today().isoformat()
+    d = request.form.get("date") or scheduler.today_local(g.user_id).isoformat()
     with db.get_conn() as conn:
         entry = conn.execute(
             "SELECT meal FROM food_log WHERE id = ? AND user_id = ?", (log_id, user_id)
@@ -1724,7 +1923,7 @@ def add_custom_food():
     user_id = g.user_id
     name = request.form.get("name", "").strip()
     meal = request.form.get("meal", "")
-    d = request.form.get("date") or date.today().isoformat()
+    d = request.form.get("date") or scheduler.today_local(g.user_id).isoformat()
     if name:
         with db.get_conn() as conn:
             conn.execute(
@@ -1753,7 +1952,7 @@ def add_custom_food():
 def delete_custom_food(food_id):
     user_id = g.user_id
     meal = request.form.get("meal", "")
-    d = request.form.get("date") or date.today().isoformat()
+    d = request.form.get("date") or scheduler.today_local(g.user_id).isoformat()
     with db.get_conn() as conn:
         food = conn.execute(
             "SELECT name FROM custom_foods WHERE id = ? AND user_id = ?", (food_id, user_id)
@@ -1951,7 +2150,7 @@ def reminders():
             "SELECT * FROM todos WHERE user_id = ? ORDER BY done, created_at DESC", (user_id,)
         ).fetchall()
     return render_template(
-        "reminders.html", reminders=items, todos=todos,
+        "reminders.html", reminders=items, todos=todos, today=scheduler.today_local(user_id),
     )
 
 
@@ -1969,7 +2168,7 @@ def add_reminder():
                 "INSERT INTO reminders (user_id, title, next_due, recurrence, active, created_at) VALUES (?,?,?,?,1,?)",
                 (g.user_id, title, next_due, recurrence, db.now()),
             )
-            flash(f"To-do set: {title} (due {next_due})")
+            flash(f"To-do set: {title} (due {_nice_date(next_due)})")
         else:
             # No due date — it's a plain one-off task, stored the same way
             # the (now-merged) quick to-do form always has been.
@@ -1995,6 +2194,33 @@ def snooze_reminder(reminder_id):
             conn.execute("UPDATE reminders SET next_due = ?, active = 1 WHERE id = ?",
                          (new_due.isoformat(), reminder_id))
     flash(f"Snoozed {days} day(s).")
+    return redirect(url_for("reminders"))
+
+
+@app.route("/reminders/<int:reminder_id>/done", methods=["POST"])
+@login_required
+def complete_reminder(reminder_id):
+    """Done with this one. A one-off stops; a repeating one moves on to its
+    next date, the same way the scheduler moves it after sending."""
+    today = scheduler.today_local(g.user_id)
+    message = None
+    with db.get_conn() as conn:
+        r = conn.execute(
+            "SELECT * FROM reminders WHERE id = ? AND user_id = ?", (reminder_id, g.user_id)
+        ).fetchone()
+        if r and r["recurrence"] in ("monthly", "yearly"):
+            due = scheduler.next_due_after(date.fromisoformat(r["next_due"]), r["recurrence"])
+            while due <= today:
+                due = scheduler.next_due_after(due, r["recurrence"])
+            conn.execute("UPDATE reminders SET next_due = ? WHERE id = ?", (due.isoformat(), reminder_id))
+            message = f"Done: {r['title']}. Next one {_nice_date(due)}"
+        elif r:
+            conn.execute("UPDATE reminders SET active = 0 WHERE id = ?", (reminder_id,))
+            message = f"Done: {r['title']}"
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return jsonify(ok=bool(message), message=message)
+    if message:
+        flash(message)
     return redirect(url_for("reminders"))
 
 
@@ -2098,7 +2324,7 @@ def _note_occurrences_in_range(anchor, recurrence, start, end):
 _NEXT_UP_HORIZON_DAYS = 400
 
 
-def _next_up_summary(user_id: int):
+def _next_up_summary(user_id: int, skip_due_today: bool = False):
     """The single nearest upcoming date with something on it — a due
     reminder, a birthday/anniversary note (including ones shared with
     you), or a document expiring — plus every event that lands on that
@@ -2106,7 +2332,8 @@ def _next_up_summary(user_id: int):
     card on the dashboard. Deliberately leaves out todos/vault-doc
     "added" markers from calendar_view()'s event set — those describe
     when something was created, not something coming up. Returns None if
-    nothing is found within the look-ahead window."""
+    nothing is found within the look-ahead window. The Today page passes
+    skip_due_today, since what is due today is already in its own list."""
     today = scheduler.today_local(user_id)
     horizon = today + timedelta(days=_NEXT_UP_HORIZON_DAYS)
 
@@ -2132,6 +2359,8 @@ def _next_up_summary(user_id: int):
 
     for r in due_reminders:
         d = date.fromisoformat(r["next_due"])
+        if skip_due_today and d == today:
+            continue
         candidates.append((d, {
             "type": "reminder", "title": r["title"],
             "sublabel": "due" if r["recurrence"] == "once" else f"due · repeats {r['recurrence']}",
@@ -2318,7 +2547,20 @@ def _build_calendar_month_context(user_id):
         prev_month=prev_month.strftime("%Y-%m"),
         next_month=next_month.strftime("%Y-%m"),
         this_month=today.strftime("%Y-%m"),
+        eth=_ethiopian_month(user_id, cells),
     )
+
+
+def _ethiopian_month(user_id, cells):
+    """Ethiopian day numbers for the month grid, or None when switched off."""
+    if not insights.show_ethiopian(user_id):
+        return None
+    days = {c["date"]: insights.ethiopian_date(date.fromisoformat(c["date"])) for c in cells}
+    inside = [days[c["date"]] for c in cells if c["in_month"]]
+    first, last = inside[0], inside[-1]
+    names = " and ".join(dict.fromkeys(e["month_name"] for e in inside))
+    years = f"{first['year']}" if first["year"] == last["year"] else f"{first['year']}/{last['year']}"
+    return {"days": days, "label": f"{names} {years}"}
 
 
 @app.route("/calendar")
@@ -2355,7 +2597,10 @@ def habits():
         s = status_by_id[h["id"]]
         status.append({"habit": h, "done": s["done"], "period_key": pkey, "streak": s["streak"]})
 
-    return render_template("habits.html", status=status)
+    history = insights.habit_history(items, user_id)
+    for entry in status:
+        entry.update(history[entry["habit"]["id"]])
+    return render_template("habits.html", status=status, today=today)
 
 
 @app.route("/habits", methods=["POST"])
@@ -2430,6 +2675,35 @@ def checkin_habit(habit_id):
                 (habit_id, pkey, db.now()),
             )
     return redirect(url_for("habits"))
+
+
+@app.route("/habits/<int:habit_id>/day", methods=["POST"])
+@login_required
+def set_habit_day(habit_id):
+    """Fill in (or clear) a recent day from the history dots, for the habit
+    that got done but not ticked. Limited to the days the dots show."""
+    today = scheduler.today_local(g.user_id)
+    try:
+        d = date.fromisoformat(request.form.get("date", ""))
+    except ValueError:
+        return jsonify(ok=False, error="Bad date"), 400
+    with db.get_conn() as conn:
+        h = conn.execute(
+            "SELECT * FROM habits WHERE id = ? AND user_id = ?", (habit_id, g.user_id)
+        ).fetchone()
+        if not h:
+            return jsonify(ok=False, error="Not found"), 404
+        reach = {"daily": 14, "weekly": 57}.get(h["frequency"], 250)
+        if d > today or (today - d).days >= reach:
+            return jsonify(ok=False, error="Only recent days can be changed"), 400
+        key = scheduler.period_key_for(h["frequency"], d)
+        if request.form.get("done") == "1":
+            conn.execute("INSERT OR IGNORE INTO habit_checkins (habit_id, period_key, done_at) VALUES (?,?,?)",
+                         (habit_id, key, db.now()))
+        else:
+            conn.execute("DELETE FROM habit_checkins WHERE habit_id = ? AND period_key = ?", (habit_id, key))
+    s = scheduler.get_habit_status_batch([h])[habit_id]
+    return jsonify(ok=True, done=s["done"], streak=s["streak"])
 
 
 @app.route("/habits/<int:habit_id>/uncheck", methods=["POST"])
@@ -2562,7 +2836,7 @@ def add_bucket_item():
     names = {c["name"] for c in db.get_bucket_categories(g.user_id)}
     category = request.form.get("category", "")
     if category not in names:
-        flash("Pick one of your sections first — use ＋ Add a section if you don't have one yet.")
+        flash("Pick a section first. Use New section if you don't have one yet.")
         return redirect(url_for("bucket_list"))
 
     notes = request.form.get("notes", "").strip()[:500] or None
@@ -2712,7 +2986,8 @@ def _augment_savings_goal(g_row):
 @login_required
 def budget():
     user_id = g.user_id
-    month = request.args.get("month") or scheduler.today_local(user_id).strftime("%Y-%m")
+    today = scheduler.today_local(user_id)
+    month = request.args.get("month") or today.strftime("%Y-%m")
     year = request.args.get("year") or month[:4]
     currency = db.get_setting(user_id, "currency", "ETB") or "ETB"
 
@@ -2761,6 +3036,15 @@ def budget():
                 "category": c, "spent": spent, "limit": limit, "pct": pct,
                 "over": bool(limit and spent > limit),
             })
+
+        money = insights.month_money(conn, user_id, today)
+        # The most used categories come first in the "Add expense" chips.
+        frequent_categories = conn.execute(
+            "SELECT c.id, c.name FROM budget_categories c LEFT JOIN transactions t "
+            "ON t.category_id = c.id AND t.user_id = c.user_id AND t.date >= ? "
+            "WHERE c.user_id = ? GROUP BY c.id, c.name ORDER BY COUNT(t.id) DESC, c.name LIMIT 6",
+            ((today - timedelta(days=90)).isoformat(), user_id),
+        ).fetchall()
 
         # ── Yearly summary section ──
         yearly_rows = conn.execute(
@@ -2823,7 +3107,25 @@ def budget():
         yearly_income_total=yearly_income_total, yearly_expense_total=yearly_expense_total,
         yearly_net=yearly_income_total - yearly_expense_total,
         yearly_category_totals=yearly_category_totals,
+        today=today, is_current_month=(month == today.strftime("%Y-%m")),
+        prev_month=_shift_month(month, -1), next_month=_shift_month(month, 1),
+        month_label=_month_label(month), money=money,
+        frequent_categories=frequent_categories,
     )
+
+
+def _shift_month(month, n):
+    try:
+        return scheduler.add_months(date.fromisoformat(f"{month}-01"), n).strftime("%Y-%m")
+    except ValueError:
+        return month
+
+
+def _month_label(month):
+    try:
+        return date.fromisoformat(f"{month}-01").strftime("%B %Y")
+    except ValueError:
+        return month
 
 
 @app.route("/budget/transaction", methods=["POST"])
@@ -2831,7 +3133,7 @@ def budget():
 def add_transaction():
     user_id = g.user_id
     month = request.form.get("month") or scheduler.today_local(user_id).strftime("%Y-%m")
-    d = request.form.get("date") or date.today().isoformat()
+    d = request.form.get("date") or scheduler.today_local(g.user_id).isoformat()
     ttype = request.form.get("type", "expense")
     amount = request.form.get("amount", type=float)
     # Sign is normalized below via abs() at insert time (a stray "-" just
@@ -2851,7 +3153,7 @@ def add_transaction():
                 (user_id, d, ttype, category_id if ttype == "expense" else None, description, abs(amount), db.now()),
             )
             txn_id = cur.lastrowid
-        flash(f"Logged {'income' if ttype == 'income' else 'expense'}: {amount}")
+        flash(f"Logged {'income' if ttype == 'income' else 'expense'}: {amount:,.0f}")
 
         # If the person left the category blank on an expense, take one
         # best-effort shot at guessing it from the description — but off
@@ -4157,6 +4459,7 @@ def settings():
         "currency": db.get_setting(user_id, "currency", "ETB"),
         "nutrition_goal_calories": db.get_setting(user_id, "nutrition_goal_calories", ""),
         "nutrition_goal_protein": db.get_setting(user_id, "nutrition_goal_protein", ""),
+        "ethiopian_calendar": "1" if insights.show_ethiopian(user_id) else "0",
     }
     return render_template(
         "settings.html",
@@ -4185,7 +4488,8 @@ def save_settings():
 
     user_id = g.user_id
     for key in ("tg_chat_id", "timezone",
-                "week_end_day", "currency", "nutrition_goal_calories", "nutrition_goal_protein"):
+                "week_end_day", "currency", "nutrition_goal_calories", "nutrition_goal_protein",
+                "ethiopian_calendar"):
         val = request.form.get(key)
         if val is None:
             continue  # field wasn't part of the form that was submitted — leave untouched
@@ -4344,7 +4648,7 @@ def export_data():
     user_id = g.user_id
     tables = [
         "profile", "weight_entries", "sessions", "custom_foods", "food_log",
-        "documents", "reminders", "habits", "habit_checkins", "bucket_list", "bucket_categories", "budget_categories",
+        "documents", "notes", "todos", "workout_exercises", "workout_sets", "reminders", "habits", "habit_checkins", "bucket_list", "bucket_categories", "budget_categories",
         "transactions", "recurring_transactions", "savings_goals", "savings_contributions", "settings",
     ]
     # habit_checkins and savings_contributions don't carry user_id directly
@@ -4428,9 +4732,10 @@ def admin_dashboard():
     return render_template(
         "admin.html",
         stats=db.admin_overview_stats(),
-        signups=db.admin_signup_counts(30),
-        content_totals=db.admin_content_totals(),
-        top_users=db.admin_top_users(10),
+        # dict(): local sqlite rows can't go through the template's |tojson.
+        signups=[dict(r) for r in db.admin_signup_counts(30)],
+        content_totals=[dict(r) for r in db.admin_content_totals()],
+        top_users=[dict(r) for r in db.admin_top_users(10)],
     )
 
 
@@ -4649,6 +4954,28 @@ def admin_audit_log_export():
     resp.headers["Content-Type"] = "text/csv"
     resp.headers["Content-Disposition"] = f"attachment; filename=lifehub_audit_log_{date.today().isoformat()}.csv"
     return resp
+
+
+# ── Scheduled jobs over HTTP ─────────────────────────────────────────────
+# Vercel functions are short-lived, so the APScheduler thread never runs
+# there. This endpoint runs the same tick on demand, called by Vercel Cron
+# (daily on the free plan) and/or an external pinger every ~15 minutes.
+# Every job is deduplicated per day in the database, so extra or overlapping
+# calls (including from a Render scheduler on the same database) are safe.
+
+@app.route("/api/cron/tick", methods=["GET"])
+def cron_tick():
+    secret = config.CRON_SECRET
+    if not secret:
+        return jsonify(ok=False, error="cron disabled"), 503
+    header = request.headers.get("Authorization", "")
+    expected = f"Bearer {secret}"
+    if not hmac.compare_digest(header.encode(), expected.encode()):
+        return jsonify(ok=False, error="unauthorized"), 401
+    scheduler.tick(catch_up=True)
+    if datetime.now(timezone.utc).hour == 3:
+        scheduler.prune_audit_log()
+    return jsonify(ok=True)
 
 
 if __name__ == "__main__":

@@ -1,58 +1,48 @@
 {% extends "base.html" %}
-{% block title %}Calendar — Life Hub{% endblock %}
-{% block meta_description %}See your habits, to-dos, and reminders laid out on a calendar in Life Hub.{% endblock %}
+{% block title %}Calendar | LifeHub{% endblock %}
+{% block meta_description %}To-dos, notes and expiring documents on one month.{% endblock %}
 {% block content %}
-<h1>Calendar</h1>
+<div class="page-head"><div><h1>Calendar</h1><p>Choose a day to add a note to it.</p></div></div>
 
-<div class="card wide calendar-card" id="calendarCard">
-  <div id="calendarBody" data-month="{{ month_value }}">
-    {% include "_calendar_grid.html" %}
-  </div>
-</div>
+<section class="card calendar-card" id="calendarCard">
+  <div id="calendarBody" data-month="{{ month_value }}">{% include "_calendar_grid.html" %}</div>
+</section>
 
 <div class="calendar-day-modal-backdrop" id="calendarDayModalBackdrop" hidden>
   <div class="calendar-day-modal" role="dialog" aria-modal="true" aria-labelledby="calendarDayModalTitle">
     <div class="calendar-day-modal-header">
-      <h3 id="calendarDayModalTitle"></h3>
-      <button type="button" class="btn-icon" id="calendarDayModalClose" aria-label="Close">✕</button>
+      <h2 id="calendarDayModalTitle"></h2>
+      <button type="button" class="btn-icon" id="calendarDayModalClose" aria-label="Close">{{ icon('x') }}</button>
     </div>
     <div class="calendar-day-modal-events" id="calendarDayModalEvents"></div>
+    <div class="confirm-modal-actions"><button type="button" class="secondary" id="calendarDayModalAdd">{{ icon('plus') }}Add a note</button></div>
   </div>
 </div>
 
 <div class="calendar-note-modal-backdrop" id="calendarNoteModalBackdrop" hidden>
   <div class="calendar-note-modal" role="dialog" aria-modal="true" aria-labelledby="calendarNoteModalTitle">
     <div class="calendar-note-modal-header">
-      <h3 id="calendarNoteModalTitle">Add note</h3>
-      <button type="button" class="btn-icon" id="calendarNoteModalClose" aria-label="Close">✕</button>
+      <h2 id="calendarNoteModalTitle">Add note</h2>
+      <button type="button" class="btn-icon" id="calendarNoteModalClose" aria-label="Close">{{ icon('x') }}</button>
     </div>
     <form method="post" action="{{ url_for('add_note') }}" class="calendar-note-form">
       <input type="hidden" name="body" id="calendarNoteBodyInput">
       <input type="hidden" name="linked_date" id="calendarNoteDateInput">
-      <label>
-        <input type="text" name="title" id="calendarNoteTitleInput" placeholder="e.g. Zemen's Birthday" maxlength="200" required autocomplete="off">
+      <label>What is it? <input type="text" name="title" id="calendarNoteTitleInput" placeholder="Hana's birthday" maxlength="200" required autocomplete="off"></label>
+      <label>Repeats
+        <select name="recurrence" id="calendarNoteRecurrenceInput"><option value="once">Never</option><option value="weekly">Every week</option><option value="monthly">Every month</option><option value="yearly">Every year</option></select>
       </label>
-      <label class="calendar-note-repeat-label">
-        Repeats <span class="muted">(optional — e.g. a birthday, every year)</span>
-        <select name="recurrence" id="calendarNoteRecurrenceInput">
-          <option value="once">Never (just this date)</option>
-          <option value="weekly">Weekly</option>
-          <option value="monthly">Monthly</option>
-          <option value="yearly">Yearly</option>
-        </select>
-      </label>
-      <span class="calendar-note-hint">Saved to Notes, tagged with this date.</span>
-      <button type="submit">Save to Notes</button>
+      <p class="hint">It's saved in Notes with this date.</p>
+      <button type="submit">Save note</button>
     </form>
   </div>
 </div>
 
 <script nonce="{{ csp_nonce() }}">
-// Every day cell stays a fixed size no matter how many events land on it —
-// only the first 3 render inline; the rest live in a <template> next to the
-// "+N more" button and get cloned into a single shared modal on click,
-// rather than growing the cell itself (which used to throw the whole
-// month's row heights out of alignment).
+// Every day cell stays the same size however many events land on it: the
+// first 3 render inline, and the full list lives in a <template> in the
+// cell that's cloned into one shared dialog. "+N more" opens it, and on a
+// phone, where events shrink to dots, so does the day itself.
 //
 // The toolbar/grid/legend inside #calendarBody get replaced wholesale on
 // every month switch (see the AJAX nav block further down), so none of
@@ -67,22 +57,34 @@
   var closeBtn = document.getElementById('calendarDayModalClose');
   if (!card) return;
 
-  function openModal(dayLabel, templateEl) {
-    titleEl.textContent = dayLabel;
+  var addBtn = document.getElementById('calendarDayModalAdd');
+  var openFrom = null;
+
+  function openModal(cell, templateEl) {
+    openFrom = cell;
+    titleEl.textContent = cell.dataset.dayLabel;
     eventsEl.innerHTML = '';
     eventsEl.appendChild(templateEl.content.cloneNode(true));
     backdrop.hidden = false;
+    closeBtn.focus();
   }
   function closeModal() {
     backdrop.hidden = true;
+    if (openFrom) openFrom.focus();
   }
+  window.lifehubOpenDay = function (cell) {
+    var template = cell.querySelector('template');
+    if (template) openModal(cell, template);
+    return Boolean(template);
+  };
+  addBtn.addEventListener('click', function () {
+    backdrop.hidden = true;
+    window.lifehubAddNote(openFrom.dataset.date);
+  });
 
   card.addEventListener('click', function (e) {
     var btn = e.target.closest('.calendar-evt-more-btn');
-    if (!btn) return;
-    var template = btn.nextElementSibling;
-    if (!template || template.tagName !== 'TEMPLATE') return;
-    openModal(btn.dataset.dayLabel, template);
+    if (btn) window.lifehubOpenDay(btn.closest('.calendar-cell'));
   });
   closeBtn.addEventListener('click', closeModal);
   backdrop.addEventListener('click', function (e) {
@@ -115,8 +117,8 @@
 
   function openNoteModal(dateStr) {
     var label = formatDate(dateStr);
-    noteTitleEl.textContent = 'Add note — ' + label;
-    noteBodyInput.value = '\uD83D\uDCC5 ' + label;
+    noteTitleEl.textContent = label;
+    noteBodyInput.value = '';
     noteDateInput.value = dateStr;
     noteInput.value = '';
     noteRecurrenceInput.value = 'once';
@@ -131,8 +133,17 @@
     if (e.target.closest('.calendar-evt, .calendar-evt-more-btn, .calendar-nav-btn, .calendar-today-btn')) return;
     var cell = e.target.closest('.calendar-cell');
     if (!cell || !cell.dataset.date) return;
+    var small = window.matchMedia('(max-width: 600px)').matches;
+    if (small && window.lifehubOpenDay(cell)) return;
     openNoteModal(cell.dataset.date);
   });
+  card.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('calendar-cell')) {
+      e.preventDefault();
+      e.target.click();
+    }
+  });
+  window.lifehubAddNote = openNoteModal;
   noteCloseBtn.addEventListener('click', closeNoteModal);
   noteBackdrop.addEventListener('click', function (e) {
     if (e.target === noteBackdrop) closeNoteModal();

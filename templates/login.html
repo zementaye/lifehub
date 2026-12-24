@@ -1,60 +1,14 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Log in — Life Hub</title>
-<meta name="description" content="Log in to your Life Hub account.">
-<meta name="robots" content="noindex, nofollow">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='1' y='1' width='26' height='26' rx='7' fill='%231C222A' stroke='%232A323C'/%3E%3Ccircle cx='14' cy='5.4' r='1.1' fill='%233A4351'/%3E%3Crect x='6.4' y='13' width='3.6' height='10' rx='1.8' fill='%234CC9E8'/%3E%3Crect x='12.2' y='7' width='3.6' height='16' rx='1.8' fill='%23F0B23D'/%3E%3Crect x='18' y='16' width='3.6' height='7' rx='1.8' fill='%238FD14F'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ asset_version }}">
-</head>
-<body class="auth-page" data-theme="light">
-<div class="auth-wrap">
-  <a href="{{ url_for('home') }}" class="auth-brand" style="text-decoration:none;">
-    <svg class="brand-mark" viewBox="0 0 28 28" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <rect x="1" y="1" width="26" height="26" rx="7" fill="var(--surface-raised)" stroke="var(--border)"/>
-      <circle cx="14" cy="5.4" r="1.1" fill="var(--rivet)"/>
-      <rect x="6.4" y="13" width="3.6" height="10" rx="1.8" fill="var(--accent)"/>
-      <rect x="12.2" y="7" width="3.6" height="16" rx="1.8" fill="var(--primary)"/>
-      <rect x="18" y="16" width="3.6" height="7" rx="1.8" fill="var(--success)"/>
-    </svg>
-    LIFEHUB
-  </a>
-  <div class="card auth-card">
-    <h1>Log In</h1>
-    {% with messages = get_flashed_messages() %}
-      {% if messages %}
-        <div class="flash">{% for m in messages %}<div class="flash-msg">{{ m }}</div>{% endfor %}</div>
-      {% endif %}
-    {% endwith %}
-    <form method="post" class="inline-form auth-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label>Email <input type="text" name="email" inputmode="email" autocapitalize="none" autocomplete="username" required autofocus></label>
-      <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
-      <label class="checkbox-label">
-        <input type="checkbox" name="remember" value="1" checked>
-        Remember me
-      </label>
-      <button type="submit">Log In</button>
-    </form>
-    <p class="muted">
-      <a href="{{ url_for('forgot_password') }}">Forgot your password?</a>
-    </p>
-    <p class="muted">
-      Don't have an account? <a href="{{ url_for('register', next=request.args.get('next')) }}">Sign up</a>
-    </p>
-  </div>
-</div>
-<script nonce="{{ csp_nonce() }}">
-  document.querySelector('.auth-form').addEventListener('submit', function (e) {
-    if (!e.target.checkValidity()) return; // let native validation block it first
-    var btn = e.target.querySelector('button[type="submit"]');
-    btn.disabled = true;
-    btn.textContent = 'Logging in…';
-  });
-</script>
-</body>
-</html>
+{% extends "_auth_base.html" %}
+{% block title %}Log in | LifeHub{% endblock %}
+{% block meta_description %}Log in to LifeHub.{% endblock %}
+{% block heading %}Log in{% endblock %}
+{% block form %}
+<form method="post" class="auth-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="field">Email <input type="text" name="email" inputmode="email" autocapitalize="none" autocomplete="username" required autofocus></label>
+  <label class="field">Password <input type="password" name="password" required autocomplete="current-password"></label>
+  <label class="checkbox-label" style="display:flex;align-items:center;gap:10px"><input type="checkbox" name="remember" value="1" checked>Keep me signed in</label>
+  <button type="submit" data-busy="Logging in…">Log in</button>
+</form>
+{% endblock %}
+{% block links %}<a href="{{ url_for('forgot_password') }}">Forgot your password?</a><span>New here? <a href="{{ url_for('register', next=request.args.get('next')) }}">Create an account</a></span>{% endblock %}

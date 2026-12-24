@@ -1,146 +1,104 @@
 {% extends "base.html" %}
-{% block title %}{{ meal_label }} — Life Hub{% endblock %}
+{% from "_macros.html" import delete_btn with context %}
+{% block title %}{{ meal_label }} | LifeHub{% endblock %}
 {% block content %}
-<a class="link" href="{{ url_for('nutrition', date=view_date) }}">← Back to Nutrition</a>
-<h1>{{ meal_label }}</h1>
-<p class="muted">{{ view_date }}</p>
+<div class="page-head"><div>
+  <a class="back-link" href="{{ url_for('nutrition', date=view_date) }}">{{ icon('arrow-left', 's') }}Nutrition</a>
+  <h1>{{ meal_label }}</h1><p>{{ view_date | nicedate }}</p>
+</div></div>
 
-<div class="card">
-  <div class="stat-row">
-    <div class="stat"><span class="stat-value">{{ totals.calories | round | int }}</span><span class="stat-label">calories</span></div>
-    <div class="stat"><span class="stat-value">{{ totals.protein_g | round | int }}g</span><span class="stat-label">protein</span></div>
-    <div class="stat"><span class="stat-value">{{ totals.carbs_g | round | int }}g</span><span class="stat-label">carbs</span></div>
-    <div class="stat"><span class="stat-value">{{ totals.fat_g | round | int }}g</span><span class="stat-label">fat</span></div>
-    <div class="stat"><span class="stat-value">{{ totals.fiber_g | round | int }}g</span><span class="stat-label">fiber</span></div>
-  </div>
-</div>
+<div class="cols">
+  <div class="stack">
+    <section class="card">
+      <h2>Add food</h2>
+      <label class="sr-only" for="food-search">Search foods</label>
+      <input type="text" id="food-search" placeholder="Search, like banana or chicken breast" autocomplete="off">
+      <div id="search-results" class="search-results" aria-live="polite"></div>
+      <form method="post" action="{{ url_for('log_food') }}" id="log-form" class="inline-form" style="display:none;">
+        <input type="hidden" name="date" value="{{ view_date }}"><input type="hidden" name="source" value="usda"><input type="hidden" name="meal" value="{{ meal }}">
+        <input type="hidden" name="name" id="log-name"><input type="hidden" name="calories" id="log-calories"><input type="hidden" name="protein_g" id="log-protein"><input type="hidden" name="carbs_g" id="log-carbs"><input type="hidden" name="fat_g" id="log-fat"><input type="hidden" name="fiber_g" id="log-fiber">
+        <div class="wide-field"><strong id="log-preview"></strong></div>
+        <label>Grams eaten
+          <span class="stepper"><button type="button" class="secondary" data-step="grams:-25" aria-label="25 grams less">−</button><input type="number" step="1" name="grams" value="100" min="1" max="10000" id="log-grams" inputmode="numeric" required><button type="button" class="secondary" data-step="grams:25" aria-label="25 grams more">+</button></span>
+        </label>
+        <button type="submit" id="log-submit">Add to {{ meal_label | lower }}</button>
+      </form>
+      {% if custom_foods %}
+        <hr>
+        <form method="post" action="{{ url_for('log_food') }}" class="inline-form" id="custom-log">
+          <input type="hidden" name="date" value="{{ view_date }}"><input type="hidden" name="source" value="custom"><input type="hidden" name="meal" value="{{ meal }}">
+          <label class="grow">One of your own foods
+            <select name="custom_food_select" required>
+              <option value="">Choose a food</option>
+              {% for f in custom_foods %}<option value="{{ f.id }}" data-name="{{ f.name }}" data-calories="{{ f.calories }}" data-protein_g="{{ f.protein_g }}" data-carbs_g="{{ f.carbs_g }}" data-fat_g="{{ f.fat_g }}" data-fiber_g="{{ f.fiber_g }}">{{ f.name }}</option>{% endfor %}
+            </select>
+          </label>
+          {% for n in ['name', 'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'custom_food_id'] %}<input type="hidden" name="{{ n }}">{% endfor %}
+          <label>Grams eaten <input type="number" step="1" name="grams" value="100" min="1" max="10000" inputmode="numeric" required></label>
+          <button type="submit" class="secondary">Add to {{ meal_label | lower }}</button>
+        </form>
+      {% endif %}
+    </section>
 
-<div class="grid">
-  <div class="card">
-    <h3>Search &amp; Log Food</h3>
-    <input type="text" id="food-search" placeholder="Search e.g. banana, chicken breast..." autocomplete="off">
-    <div id="search-results" class="search-results"></div>
-
-    <form method="post" action="{{ url_for('log_food') }}" id="log-form" class="inline-form" style="display:none; margin-top:12px;">
-      <input type="hidden" name="date" value="{{ view_date }}">
-      <input type="hidden" name="source" value="usda">
-      <input type="hidden" name="meal" value="{{ meal }}">
-      <input type="hidden" name="name" id="log-name">
-      <input type="hidden" name="calories" id="log-calories">
-      <input type="hidden" name="protein_g" id="log-protein">
-      <input type="hidden" name="carbs_g" id="log-carbs">
-      <input type="hidden" name="fat_g" id="log-fat">
-      <input type="hidden" name="fiber_g" id="log-fiber">
-      <div id="log-preview" class="muted"></div>
-      <label>Amount eaten (g) <input type="number" step="1" name="grams" value="100" min="1" max="10000" id="log-grams" required></label>
-      <button type="submit">Add to {{ meal_label }}</button>
-    </form>
-  </div>
-
-  <div class="card">
-    <h3>Or Log a Custom Food</h3>
-    <form method="post" action="{{ url_for('log_food') }}" class="inline-form">
-      <input type="hidden" name="date" value="{{ view_date }}">
-      <input type="hidden" name="source" value="custom">
-      <input type="hidden" name="meal" value="{{ meal }}">
-      <label>Food
-        <select name="custom_food_select" onchange="fillCustomFood(this)">
-          <option value="">— choose —</option>
-          {% for f in custom_foods %}
-            <option value="{{ f.id }}" data-name="{{ f.name }}" data-cal="{{ f.calories }}"
-                    data-protein="{{ f.protein_g }}" data-carbs="{{ f.carbs_g }}"
-                    data-fat="{{ f.fat_g }}" data-fiber="{{ f.fiber_g }}">{{ f.name }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <input type="hidden" name="name" id="cf-name">
-      <input type="hidden" name="calories" id="cf-cal">
-      <input type="hidden" name="protein_g" id="cf-protein">
-      <input type="hidden" name="carbs_g" id="cf-carbs">
-      <input type="hidden" name="fat_g" id="cf-fat">
-      <input type="hidden" name="fiber_g" id="cf-fiber">
-      <input type="hidden" name="custom_food_id" id="cf-id">
-      <label>Amount eaten (g) <input type="number" step="1" name="grams" value="100" min="1" max="10000" required></label>
-      <button type="submit">Add to {{ meal_label }}</button>
-    </form>
-
-    <hr>
-    {% if custom_foods %}
-      <h4>Your Custom Foods</h4>
-      <ul class="plain-list">
-        {% for f in custom_foods %}
-          <li style="display:flex; justify-content:space-between; align-items:center;">
-            <span>{{ f.name }} — {{ f.calories | round | int }} cal, {{ f.protein_g | round(1) }}g protein <span class="muted">(per 100g)</span></span>
-            <form method="post" action="{{ url_for('delete_custom_food', food_id=f.id) }}" data-confirm="Delete custom food {{ f.name }}?">
-              <input type="hidden" name="meal" value="{{ meal }}">
-              <input type="hidden" name="date" value="{{ view_date }}">
-              <button class="btn-icon" title="Delete this custom food">🗑️</button>
-            </form>
-          </li>
-        {% endfor %}
-      </ul>
-    {% endif %}
-
-    <h4>Add a New Custom Food</h4>
-    <p class="muted">Enter the nutrition facts for a 100g portion — like the "per 100g" column on a nutrition label.</p>
-    <form method="post" action="{{ url_for('add_custom_food') }}" class="inline-form">
-      <input type="hidden" name="meal" value="{{ meal }}">
-      <input type="hidden" name="date" value="{{ view_date }}">
-      <label>Name <input type="text" name="name" required></label>
-      <label>Calories (per 100g) <input type="number" step="0.1" name="calories" min="0" max="2000"></label>
-      <label>Protein (g per 100g) <input type="number" step="0.1" name="protein_g" min="0" max="100"></label>
-      <label>Carbs (g per 100g) <input type="number" step="0.1" name="carbs_g" min="0" max="100"></label>
-      <label>Fat (g per 100g) <input type="number" step="0.1" name="fat_g" min="0" max="100"></label>
-      <label>Fiber (g per 100g) <input type="number" step="0.1" name="fiber_g" min="0" max="100"></label>
-      <button type="submit">Save custom food</button>
-    </form>
+    <section class="card">
+      <h2>In this meal</h2>
+      {% if entries %}
+        <div class="table-scroll"><table class="table">
+          <thead><tr><th>Food</th><th>Amount</th><th>kcal</th><th>Protein</th><th>Carbs</th><th>Fat</th><th>Fiber</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>{% for f in entries %}
+            <tr><td>{{ f.name }}</td><td>{{ (f.servings * 100) | money }} g</td><td>{{ (f.calories * f.servings) | money }}</td><td>{{ (f.protein_g * f.servings) | round(1) }}</td><td>{{ (f.carbs_g * f.servings) | round(1) }}</td><td>{{ (f.fat_g * f.servings) | round(1) }}</td><td>{{ (f.fiber_g * f.servings) | round(1) }}</td>
+            <td>{{ delete_btn(url_for('delete_food_log', log_id=f.id), 'Delete ' ~ f.name ~ ' from this meal?', 'Delete food', {'date': view_date}) }}</td></tr>
+          {% endfor %}</tbody>
+        </table></div>
+      {% else %}<p class="muted">Nothing here yet. Search above to add the first food.</p>{% endif %}
+    </section>
   </div>
 
-  <div class="card wide">
-    <h3>{{ meal_label }} — {{ view_date }}</h3>
-    {% if entries %}
-      <div class="table-scroll">
-      <table class="table">
-        <thead><tr><th>Food</th><th>Amount</th><th>Cal</th><th>Protein</th><th>Carbs</th><th>Fat</th><th>Fiber</th><th></th></tr></thead>
-        <tbody>
-        {% for f in entries %}
-          <tr>
-            <td>{{ f.name }}</td>
-            <td>{{ (f.servings * 100) | round | int }}g</td>
-            <td>{{ (f.calories * f.servings) | round | int }}</td>
-            <td>{{ (f.protein_g * f.servings) | round(1) }}</td>
-            <td>{{ (f.carbs_g * f.servings) | round(1) }}</td>
-            <td>{{ (f.fat_g * f.servings) | round(1) }}</td>
-            <td>{{ (f.fiber_g * f.servings) | round(1) }}</td>
-            <td>
-              <form method="post" action="{{ url_for('delete_food_log', log_id=f.id) }}" data-confirm="Delete {{ f.name }} from this log?">
-                <input type="hidden" name="date" value="{{ view_date }}">
-                <button class="btn-icon" title="Delete">🗑️</button>
-              </form>
-            </td>
-          </tr>
-        {% endfor %}
-        </tbody>
-      </table>
-      </div>
-    {% else %}
-      <p class="muted">Nothing logged for {{ meal_label | lower }} yet — search above to add something.</p>
-    {% endif %}
+  <div class="stack">
+    <section class="card">
+      <h2>Total</h2>
+      <p class="figure">{{ totals.calories | money }} <small>kcal</small></p>
+      <ul class="plain-list num">{% for label, k in [('Protein', 'protein_g'), ('Carbs', 'carbs_g'), ('Fat', 'fat_g'), ('Fiber', 'fiber_g')] %}<li><span>{{ label }}</span><span>{{ totals[k] | money }} g</span></li>{% endfor %}</ul>
+    </section>
+    <section class="card">
+      <h2>Your own foods</h2>
+      {% if custom_foods %}
+        <ul class="plain-list">{% for f in custom_foods %}<li><span>{{ f.name }}<br><span class="muted">{{ f.calories | money }} kcal, {{ f.protein_g | round(1) }} g protein per 100 g</span></span>{{ delete_btn(url_for('delete_custom_food', food_id=f.id), 'Delete ' ~ f.name ~ '?', 'Delete food', {'meal': meal, 'date': view_date}) }}</li>{% endfor %}</ul>
+      {% endif %}
+      <details class="disclosure" {{ 'open' if not custom_foods }}><summary>{{ icon('chevron-down', 's') }}Add a food</summary>
+        <p class="hint">Copy the "per 100 g" column from the label.</p>
+        <form method="post" action="{{ url_for('add_custom_food') }}" class="inline-form" style="margin-top:12px">
+          <input type="hidden" name="meal" value="{{ meal }}"><input type="hidden" name="date" value="{{ view_date }}">
+          <label class="wide-field">Name <input type="text" name="name" required></label>
+          <label>Calories <input type="number" step="0.1" name="calories" min="0" max="2000" inputmode="decimal"></label>
+          {% for label, n in [('Protein (g)', 'protein_g'), ('Carbs (g)', 'carbs_g'), ('Fat (g)', 'fat_g'), ('Fiber (g)', 'fiber_g')] %}<label>{{ label }} <input type="number" step="0.1" name="{{ n }}" min="0" max="100" inputmode="decimal"></label>{% endfor %}
+          <button type="submit" class="secondary">Save food</button>
+        </form>
+      </details>
+    </section>
   </div>
 </div>
 {% endblock %}
-
 {% block scripts %}
 <script nonce="{{ csp_nonce() }}">
-function fillCustomFood(sel) {
-  const opt = sel.selectedOptions[0];
-  document.getElementById('cf-id').value = opt.value;
-  document.getElementById('cf-name').value = opt.dataset.name || '';
-  document.getElementById('cf-cal').value = opt.dataset.cal || 0;
-  document.getElementById('cf-protein').value = opt.dataset.protein || 0;
-  document.getElementById('cf-carbs').value = opt.dataset.carbs || 0;
-  document.getElementById('cf-fat').value = opt.dataset.fat || 0;
-  document.getElementById('cf-fiber').value = opt.dataset.fiber || 0;
-}
+(function () {
+  // Picking one of your own foods copies its numbers into the hidden fields.
+  const custom = document.getElementById('custom-log');
+  if (custom) custom.elements.custom_food_select.addEventListener('change', (e) => {
+    const opt = e.target.selectedOptions[0];
+    custom.elements.custom_food_id.value = opt.value;
+    ['name', 'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g'].forEach((n) => { custom.elements[n].value = opt.dataset[n] || ''; });
+  });
+  // The button says what it's about to add, and keeps up with the grams.
+  const form = document.getElementById('log-form');
+  const btn = document.getElementById('log-submit');
+  const label = btn.textContent;
+  function update() {
+    const kcal = Math.round(parseFloat(form.elements.calories.value || 0) * parseFloat(form.elements.grams.value || 0) / 100);
+    btn.textContent = kcal ? label + ', ' + kcal + ' kcal' : label;
+  }
+  form.addEventListener('lifehub:food', update);
+  form.elements.grams.addEventListener('input', update);
+})();
 </script>
 {% endblock %}

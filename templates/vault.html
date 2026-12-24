@@ -1,128 +1,81 @@
 {% extends "base.html" %}
-{% block title %}Vault — Life Hub{% endblock %}
-{% block meta_description %}Securely store ID documents and important files in your Life Hub vault.{% endblock %}
+{% from "_macros.html" import delete_btn with context %}
+{% block title %}ID vault | LifeHub{% endblock %}
+{% block meta_description %}Photos of your ID and important documents, with reminders before they expire.{% endblock %}
+{% macro date_parts(parts=('', '', '')) %}
+<span class="date-parts" data-date-parts role="group" aria-label="Expiry date">
+  <input type="text" inputmode="numeric" maxlength="2" placeholder="MM" class="date-part" data-part="mm" aria-label="Month" autocomplete="off" value="{{ parts[1] }}"><span class="date-sep">/</span>
+  <input type="text" inputmode="numeric" maxlength="2" placeholder="DD" class="date-part" data-part="dd" aria-label="Day" autocomplete="off" value="{{ parts[2] }}"><span class="date-sep">/</span>
+  <input type="text" inputmode="numeric" maxlength="4" placeholder="YYYY" class="date-part date-part-yyyy" data-part="yyyy" aria-label="Year" autocomplete="off" value="{{ parts[0] }}">
+</span>
+{% endmacro %}
 {% block content %}
-<h1>Digital ID Vault</h1>
-<p class="muted">Photos of your license, national ID, and other documents — for when you forget the physical copy.</p>
-
-<div class="vault-blur-toggle" id="vaultBlurToggle" role="switch" tabindex="0" aria-checked="true" aria-label="Blur document previews">
-  <span class="mode-rocker on" id="vaultBlurRocker"></span>
-  <span class="mode-label" id="vaultBlurLabel">Blur previews: ON</span>
+<div class="page-head">
+  <div><h1>ID vault</h1><p>Your licence, ID and other papers, for when the real one is at home.</p></div>
+  <div class="page-actions"><button type="button" data-reveal="#add">{{ icon('plus') }}Add document</button></div>
 </div>
 
-<div class="card">
-  <h3>Add a Document</h3>
+<section class="card" id="add" {{ 'hidden' if docs }}>
+  <h3>Add a document</h3>
+  <div id="dropzone" class="dropzone">
+    <input type="file" name="file" accept="image/*,.pdf" required id="vault-file" form="vault-upload-form" aria-label="Photo or PDF">
+    <div id="dropzone-empty">{{ icon('upload', 'l') }}<p>Choose a photo or PDF, or drop it here</p></div>
+    <div id="dropzone-filled" style="display:none;"><img id="vault-preview" style="display:none;" alt=""><div id="vault-file-info"></div><button type="button" id="dropzone-clear" class="secondary small">Remove</button></div>
+  </div>
   <form method="post" action="{{ url_for('vault_upload') }}" enctype="multipart/form-data" class="inline-form" id="vault-upload-form">
     <input type="hidden" name="upload_token" value="{{ upload_token }}">
-    <label>Label <input type="text" name="label" placeholder="e.g. Driver's License" required></label>
-    <label>Notes <input type="text" name="notes" placeholder="optional"></label>
-    <label>Expiry date
-      <span class="date-parts" data-date-parts>
-        <input type="text" inputmode="numeric" maxlength="2" placeholder="MM" class="date-part" data-part="mm" autocomplete="off">
-        <span class="date-sep">/</span>
-        <input type="text" inputmode="numeric" maxlength="2" placeholder="DD" class="date-part" data-part="dd" autocomplete="off">
-        <span class="date-sep">/</span>
-        <input type="text" inputmode="numeric" maxlength="4" placeholder="YYYY" class="date-part date-part-yyyy" data-part="yyyy" autocomplete="off">
-      </span>
-      <input type="hidden" name="expiry_date" data-date-hidden>
-    </label>
-    <p class="muted" style="flex-basis:100%;margin:0;">If set, you'll automatically get reminders at 1 month out, 2 weeks out, then daily for the final week.</p>
+    <label class="grow">Name <input type="text" name="label" placeholder="Driver's licence" required></label>
+    <div class="field" style="flex:0 1 auto"><span>Expires <span class="optional">(optional)</span></span>{{ date_parts() }}<input type="hidden" name="expiry_date" data-date-hidden></div>
+    <label class="grow"><span>Notes <span class="optional">(optional)</span></span> <input type="text" name="notes"></label>
   </form>
+  <p class="hint">With an expiry date you're reminded a month before, two weeks before, then every day of the last week.</p>
+  <button type="submit" form="vault-upload-form" id="vault-save-btn">Save document</button>
+  <progress id="vault-upload-progress" max="100" value="0" style="display:none;" aria-label="Upload progress"></progress>
+</section>
 
-  <div id="dropzone" class="dropzone">
-    <input type="file" name="file" accept="image/*,.pdf" required id="vault-file" form="vault-upload-form">
-    <div id="dropzone-empty">
-      <div class="dropzone-icon">📎</div>
-      <p><strong>Drag &amp; drop</strong> a photo or PDF here<br>or click to browse</p>
-    </div>
-    <div id="dropzone-filled" style="display:none;">
-      <img id="vault-preview" style="display:none;">
-      <div id="vault-file-info"></div>
-      <button type="button" id="dropzone-clear" class="btn-icon">✕ Remove</button>
-    </div>
-  </div>
-
-  <button type="submit" form="vault-upload-form" id="vault-save-btn" style="margin-top:12px;">Save</button>
-  <progress id="vault-upload-progress" max="100" value="0" style="display:none;width:100%;margin-top:8px;"></progress>
-</div>
+{% if docs %}
+<div class="vault-blur-toggle" id="vaultBlurToggle" role="switch" tabindex="0" aria-checked="true" aria-label="Blur previews"><span class="mode-rocker on" id="vaultBlurRocker"></span><span class="mode-label" id="vaultBlurLabel">Blur previews</span></div>
+{% endif %}
 
 <div class="grid">
   {% for d in docs %}
-    <div class="card doc-card">
-      <h4>{{ d.label }}</h4>
-      {% if d.filename.rsplit('.',1)[-1].lower() == 'pdf' %}
-        <a href="{{ url_for('vault_file', filename=d.filename) }}" target="_blank" class="link">📄 View PDF</a>
-      {% else %}
+    <section class="card doc-card" id="doc-{{ d.id }}">
+      {% set is_pdf = d.filename.rsplit('.',1)[-1].lower() == 'pdf' %}
+      {% if not is_pdf %}
         <div class="doc-thumb-wrap">
-          <a href="{{ url_for('vault_file', filename=d.filename) }}" target="_blank" class="doc-thumb-link">
-            <img src="{{ url_for('vault_file', filename=d.filename) }}" class="doc-thumb" alt="{{ d.label }}">
-          </a>
-          <button type="button" class="doc-reveal-btn" title="Show/hide preview" aria-label="Show or hide this preview">👁️</button>
+          <a href="{{ url_for('vault_file', filename=d.filename) }}" target="_blank" class="doc-thumb-link" aria-label="{{ d.label }}, show or open"><img src="{{ url_for('vault_file', filename=d.filename) }}" class="doc-thumb" alt="" loading="lazy"></a>
+          <button type="button" class="doc-reveal-btn" title="Show or hide" aria-label="Show or hide {{ d.label }}">{{ icon('eye') }}</button>
         </div>
       {% endif %}
-      <p><a href="{{ url_for('vault_download', doc_id=d.id) }}" class="link">⬇️ Download</a></p>
-      {% if d.notes %}<p class="muted">{{ d.notes }}</p>{% endif %}
-      {% if d.expiry_date %}
-        {% set expiry_parts = d.expiry_date.split('-') %}
-        <p class="muted">
-          📅 Expires {{ d.expiry_date }}
-          {% if d.days_left is not none %}
-            {% if d.days_left < 0 %}
-              <span class="expiry-badge expired">Expired</span>
-            {% elif d.days_left <= 7 %}
-              <span class="expiry-badge urgent">{{ d.days_left }}d left</span>
-            {% elif d.days_left <= 30 %}
-              <span class="expiry-badge soon">{{ d.days_left }}d left</span>
-            {% endif %}
+      <div class="pw-header">
+        <div class="pw-header-left"><h4>{{ d.label }}</h4>
+          {% if d.days_left is not none and not d.acknowledged %}
+            {% if d.days_left < 0 %}<span class="expiry-badge expired">Expired</span>
+            {% elif d.days_left <= 7 %}<span class="expiry-badge urgent">{{ d.days_left }} day{{ 's' if d.days_left != 1 }} left</span>
+            {% elif d.days_left <= 30 %}<span class="expiry-badge soon">{{ d.days_left }} days left</span>{% endif %}
           {% endif %}
-          {% if d.acknowledged %}<span class="expiry-badge muted-badge">Acknowledged</span>{% endif %}
-        </p>
-        <form method="post" action="{{ url_for('vault_renew', doc_id=d.id) }}" class="doc-expiry-actions">
-          <span class="date-parts" data-date-parts>
-            <input type="text" inputmode="numeric" maxlength="2" placeholder="MM" class="date-part" data-part="mm" autocomplete="off" value="{{ expiry_parts[1] }}">
-            <span class="date-sep">/</span>
-            <input type="text" inputmode="numeric" maxlength="2" placeholder="DD" class="date-part" data-part="dd" autocomplete="off" value="{{ expiry_parts[2] }}">
-            <span class="date-sep">/</span>
-            <input type="text" inputmode="numeric" maxlength="4" placeholder="YYYY" class="date-part date-part-yyyy" data-part="yyyy" autocomplete="off" value="{{ expiry_parts[0] }}">
-          </span>
-          <input type="hidden" name="expiry_date" data-date-hidden value="{{ d.expiry_date }}">
-          <button type="submit" class="btn-icon" title="Renew / update expiry date">🔄</button>
-        </form>
-        {% if not d.acknowledged %}
-          <form method="post" action="{{ url_for('vault_acknowledge', doc_id=d.id) }}">
-            <button type="submit" class="secondary" style="margin-top:6px;">Got it, stop reminding me</button>
-          </form>
-        {% endif %}
+        </div>
+        {{ delete_btn(url_for('vault_delete', doc_id=d.id), 'Delete ' ~ d.label ~ '?', 'Delete document', cls='vault-delete-form') }}
+      </div>
+      {% if d.expiry_date %}<p class="muted">Expires {{ d.expiry_date | nicedate }}{% if d.acknowledged %}, reminders off{% endif %}</p>{% endif %}
+      {% if d.notes %}<p class="muted">{{ d.notes }}</p>{% endif %}
+      <div class="note-card-actions">
+        {% if is_pdf %}<a href="{{ url_for('vault_file', filename=d.filename) }}" target="_blank" class="btn secondary small">Open PDF</a>{% endif %}
+        <a href="{{ url_for('vault_download', doc_id=d.id) }}" class="btn secondary small">{{ icon('download', 's') }}Download</a>
+        {% if d.expiry_date and not d.acknowledged and d.days_left is not none and d.days_left <= 30 %}<form method="post" action="{{ url_for('vault_acknowledge', doc_id=d.id) }}"><button type="submit" class="secondary small">Stop reminding me</button></form>{% endif %}
+      </div>
+      {% if d.expiry_date %}
+        <details class="disclosure"><summary>{{ icon('chevron-down', 's') }}Change expiry date</summary>
+          <form method="post" action="{{ url_for('vault_renew', doc_id=d.id) }}" class="doc-expiry-actions" style="margin-top:8px">{{ date_parts(d.expiry_date.split('-')) }}<input type="hidden" name="expiry_date" data-date-hidden value="{{ d.expiry_date }}"><button type="submit" class="secondary">Save</button></form>
+          {% if not d.acknowledged and (d.days_left is none or d.days_left > 30) %}<form method="post" action="{{ url_for('vault_acknowledge', doc_id=d.id) }}" style="margin-top:8px"><button type="submit" class="quiet small">Turn reminders off</button></form>{% endif %}
+        </details>
       {% endif %}
-      <form method="post" action="{{ url_for('vault_delete', doc_id=d.id) }}" class="vault-delete-form" data-confirm="Delete {{ d.label }}?">
-        <button type="submit" class="btn-icon vault-delete-btn" title="Delete">🗑️ Delete</button>
-      </form>
-    </div>
-  {% else %}
-    <p class="muted">No documents saved yet.</p>
+    </section>
   {% endfor %}
 </div>
 {% endblock %}
 
 {% block scripts %}
-<style>
-.date-parts {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.date-parts .date-part {
-  width: 2.6em;
-  text-align: center;
-  padding: 8px 4px;
-}
-.date-parts .date-part-yyyy {
-  width: 3.8em;
-}
-.date-sep {
-  color: #888;
-}
-</style>
 <script nonce="{{ csp_nonce() }}">
 const dropzone = document.getElementById('dropzone');
 const fileInput = document.getElementById('vault-file');
@@ -213,7 +166,7 @@ function clearFile() {
   fileInput.value = '';
   emptyState.style.display = 'block';
   filledState.style.display = 'none';
-  preview.src = '';
+  preview.removeAttribute('src');
 }
 
 fileInput.addEventListener('change', () => showFile(fileInput.files[0]));
@@ -224,7 +177,7 @@ document.getElementById('dropzone-clear').addEventListener('click', (e) => {
 });
 
 dropzone.addEventListener('click', (e) => {
-  if (e.target.id !== 'dropzone-clear') fileInput.click();
+  if (e.target !== fileInput && e.target.id !== 'dropzone-clear') fileInput.click();
 });
 
 ['dragenter', 'dragover'].forEach(evt =>
@@ -265,7 +218,7 @@ dropzone.addEventListener('drop', (e) => {
     document.body.classList.toggle('vault-blur-off', !on);
     rocker.classList.toggle('on', on);
     toggle.setAttribute('aria-checked', String(on));
-    label.textContent = `Blur previews: ${on ? 'ON' : 'OFF'}`;
+    label.textContent = on ? 'Previews are blurred' : 'Previews are visible';
     if (!on) {
       // Turning global blur off should also clear any individual reveals
       // so state doesn't carry over confusingly next time it's switched on.
@@ -277,7 +230,6 @@ dropzone.addEventListener('drop', (e) => {
   // Blurred by default for privacy — only skip it once the user has
   // explicitly turned blur off on this device before.
   let on = localStorage.getItem(STORAGE_KEY) !== '0';
-  apply(on);
   apply(on);
 
   toggle.addEventListener('click', () => {
@@ -359,11 +311,11 @@ dropzone.addEventListener('drop', (e) => {
         // URL to render the fresh page (flash message included).
         window.location.href = xhr.responseURL || uploadForm.action;
       } else {
-        resetButton('Upload failed — try again');
+        resetButton('Upload failed. Try again');
       }
     });
 
-    xhr.addEventListener('error', () => resetButton('Upload failed — try again'));
+    xhr.addEventListener('error', () => resetButton('Upload failed. Try again'));
 
     xhr.send(new FormData(uploadForm));
   });

@@ -1,3 +1,12 @@
-{# Shared Jinja macros. Currently empty — the reorder-section button-bar
-   macro that used to live here was removed along with the page-section
-   reordering feature. #}
+{# Shared pieces. Import with: {% from "_macros.html" import tick, delete_btn %} #}
+{% macro tick(check_url, uncheck_url, done) -%}
+<form method="post" action="{{ uncheck_url if done else check_url }}" class="checkbox-form" data-check-url="{{ check_url }}" data-uncheck-url="{{ uncheck_url }}">
+  <button type="submit" class="checkbox-btn {{ 'checked' if done }}" aria-label="{{ 'Mark not done' if done else 'Mark done' }}">{{ icon('check') }}</button>
+</form>
+{%- endmacro %}
+{% macro delete_btn(url, question, label='Delete', extra={}, note=None, cls='delete-form') -%}
+<form method="post" action="{{ url }}" class="{{ cls }}" data-confirm="{{ question }}" {% if note %}data-confirm-note="{{ note }}"{% endif %}>
+  {% for k, v in extra.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <button class="btn-icon" title="{{ label }}" aria-label="{{ label }}">{{ icon('trash-2') }}</button>
+</form>
+{%- endmacro %}

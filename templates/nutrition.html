@@ -1,95 +1,60 @@
 {% extends "base.html" %}
-{% block title %}Nutrition — Life Hub{% endblock %}
-{% block meta_description %}Log meals and track calories, protein, carbs, fat, and fiber in Life Hub.{% endblock %}
+{% block title %}Nutrition | LifeHub{% endblock %}
+{% block meta_description %}Log meals and see calories, protein, carbs, fat and fiber for the day.{% endblock %}
 {% block content %}
-<h1>Nutrition</h1>
-
-<div class="card">
-  <h3>Totals for {{ view_date }}</h3>
-  <div class="stat-row">
-    <div class="stat"><span class="stat-value">{{ totals.calories | round | int }}</span><span class="stat-label">calories</span></div>
-    <div class="stat"><span class="stat-value">{{ totals.protein_g | round | int }}g</span><span class="stat-label">protein</span></div>
-    <div class="stat"><span class="stat-value">{{ totals.carbs_g | round | int }}g</span><span class="stat-label">carbs</span></div>
-    <div class="stat"><span class="stat-value">{{ totals.fat_g | round | int }}g</span><span class="stat-label">fat</span></div>
-    <div class="stat"><span class="stat-value">{{ totals.fiber_g | round | int }}g</span><span class="stat-label">fiber</span></div>
-  </div>
-  <form method="get" class="inline-form">
-    <label>View date <input type="date" name="date" value="{{ view_date }}" onchange="this.form.submit()"></label>
-  </form>
-
-  {% if goals.calories or goals.protein_g %}
-    <div style="margin-top:12px;">
-      {% if goals.calories %}
-        <div class="budget-bar-row">
-          <div class="budget-bar-label">
-            <span>Calories</span>
-            <span class="{{ 'over' if totals.calories > goals.calories }}">{{ totals.calories | round | int }} / {{ goals.calories | round | int }}</span>
-          </div>
-          <div class="budget-bar-track">
-            <div class="budget-bar-fill animated-fill {{ 'over' if totals.calories > goals.calories }}" data-target-pct="{{ totals.calories / goals.calories * 100 }}"></div>
-          </div>
-        </div>
-      {% endif %}
-      {% if goals.protein_g %}
-        <div class="budget-bar-row">
-          <div class="budget-bar-label">
-            <span>Protein</span>
-            <span class="{{ 'over' if totals.protein_g > goals.protein_g }}">{{ totals.protein_g | round | int }}g / {{ goals.protein_g | round | int }}g</span>
-          </div>
-          <div class="budget-bar-track">
-            <div class="budget-bar-fill animated-fill {{ 'over' if totals.protein_g > goals.protein_g }}" data-target-pct="{{ totals.protein_g / goals.protein_g * 100 }}"></div>
-          </div>
-        </div>
-      {% endif %}
-    </div>
-  {% endif %}
+<div class="page-head">
+  <div><h1>Nutrition</h1><p>{{ view_date | nicedate }}{% if view_date == today.isoformat() %}, today{% endif %}</p></div>
+  <form method="get" class="page-actions"><label class="sr-only" for="nd">Day</label><input type="date" name="date" id="nd" value="{{ view_date }}" max="{{ today.isoformat() }}" data-autosubmit required></form>
 </div>
 
-<div class="card">
-  <h3>Recommended Intake</h3>
-  {% if recommendation %}
-    <p class="muted">Based on your height, weight, age, sex, and {{ recommendation.activity_label | lower }}.</p>
-    <div class="stat-row">
-      <div class="stat"><span class="stat-value" data-countup="{{ recommendation.calories }}">0</span><span class="stat-label">calories/day</span></div>
-      <div class="stat"><span class="stat-value"><span data-countup="{{ recommendation.protein_g }}">0</span><small>g</small></span><span class="stat-label">protein</span></div>
-      <div class="stat"><span class="stat-value"><span data-countup="{{ recommendation.carbs_g }}">0</span><small>g</small></span><span class="stat-label">carbs</span></div>
-      <div class="stat"><span class="stat-value"><span data-countup="{{ recommendation.fat_g }}">0</span><small>g</small></span><span class="stat-label">fat</span></div>
-      <div class="stat"><span class="stat-value"><span data-countup="{{ recommendation.fiber_g }}">0</span><small>g</small></span><span class="stat-label">fiber</span></div>
-    </div>
-    <p class="muted">{{ recommendation.activity_label }} · BMR {{ recommendation.bmr }} kcal · age {{ recommendation.age }}</p>
-    {% if not goals.calories and not goals.protein_g %}
-      <p class="muted">
-        This is used as your daily goal automatically. To set a different
-        target, add one on the <a href="{{ url_for('settings') }}">Settings page</a>.
-      </p>
+<div class="meal-tiles">
+  {% for key, icon_name, label in [('breakfast', 'coffee', 'Breakfast'), ('lunch', 'soup', 'Lunch'), ('dinner', 'utensils', 'Dinner'), ('snack', 'apple', 'Snack')] %}
+    {% set s = meal_summary[key] %}
+    <a class="meal-tile" href="{{ url_for('nutrition_meal', meal=key, date=view_date) }}">
+      {{ icon(icon_name, 'l') }}<span class="meal-tile-label">{{ label }}</span>
+      <span class="meal-tile-sub">{% if s.count %}{{ s.calories | money }} kcal, {{ s.count }} item{{ 's' if s.count != 1 }}{% else %}Add food{% endif %}</span>
+    </a>
+  {% endfor %}
+</div>
+
+<div class="cols">
+  <section class="card">
+    <h2>Eaten</h2>
+    <p class="figure">{{ totals.calories | money }} <small>{% if goals.calories %}of {{ goals.calories | money }} {% endif %}kcal</small></p>
+    {% if goals.calories %}
+      <div class="budget-bar-track" role="progressbar" aria-label="Calories" aria-valuemin="0" aria-valuemax="{{ goals.calories | round | int }}" aria-valuenow="{{ totals.calories | round | int }}"><div class="budget-bar-fill {{ 'over' if totals.calories > goals.calories }}" data-target-pct="{{ totals.calories / goals.calories * 100 }}"></div></div>
+      {% set rest = goals.calories - totals.calories %}
+      <p class="muted">{% if rest >= 0 %}{{ rest | money }} kcal to go{% else %}{{ (-rest) | money }} kcal over{% endif %}</p>
     {% endif %}
-  {% else %}
-    <p class="muted">
-      Add your height, birth date, and sex on the
-      <a href="{{ url_for('health') }}">Health page</a>, plus at least one weight entry, to get a
-      personalized recommendation based on your stats and logged workouts.
-    </p>
-  {% endif %}
-</div>
+    {% if goals.protein_g %}
+      <div class="budget-bar-row">
+        <div class="budget-bar-label"><span>Protein</span><span>{{ totals.protein_g | money }} of {{ goals.protein_g | money }} g</span></div>
+        <div class="budget-bar-track"><div class="budget-bar-fill" data-target-pct="{{ totals.protein_g / goals.protein_g * 100 }}"></div></div>
+      </div>
+    {% endif %}
+    <div class="stat-row">
+      {% if not goals.protein_g %}<div class="stat"><span class="stat-value">{{ totals.protein_g | money }}<small>g</small></span><span class="stat-label">Protein</span></div>{% endif %}
+      <div class="stat"><span class="stat-value">{{ totals.carbs_g | money }}<small>g</small></span><span class="stat-label">Carbs</span></div>
+      <div class="stat"><span class="stat-value">{{ totals.fat_g | money }}<small>g</small></span><span class="stat-label">Fat</span></div>
+      <div class="stat"><span class="stat-value">{{ totals.fiber_g | money }}<small>g</small></span><span class="stat-label">Fiber</span></div>
+    </div>
+  </section>
 
-<div class="card wide">
-  <h3>Log a Meal</h3>
-  <p class="muted">Tap a meal to search and add the foods you had.</p>
-  <div class="meal-tiles">
-    {% set meal_labels = {'breakfast': ('🍳', 'Breakfast'), 'lunch': ('🥗', 'Lunch'), 'dinner': ('🍽️', 'Dinner'), 'snack': ('🍎', 'Snack')} %}
-    {% for meal_key, meal_info in meal_labels.items() %}
-      {% set icon, label = meal_info %}
-      {% set s = meal_summary[meal_key] %}
-      <a class="meal-tile" href="{{ url_for('nutrition_meal', meal=meal_key, date=view_date) }}">
-        <span class="meal-tile-icon">{{ icon }}</span>
-        <span class="meal-tile-label">{{ label }}</span>
-        {% if s.count > 0 %}
-          <span class="meal-tile-sub">{{ s.calories | round | int }} cal · {{ s.count }} item{{ 's' if s.count != 1 }}</span>
-        {% else %}
-          <span class="meal-tile-sub muted">Nothing logged yet</span>
-        {% endif %}
-      </a>
-    {% endfor %}
-  </div>
+  <section class="card">
+    <h2>Suggested for you</h2>
+    {% if recommendation %}
+      <ul class="plain-list num">
+        <li><span>Calories</span><span>{{ recommendation.calories | money }} kcal</span></li>
+        <li><span>Protein</span><span>{{ recommendation.protein_g }} g</span></li>
+        <li><span>Carbs</span><span>{{ recommendation.carbs_g }} g</span></li>
+        <li><span>Fat</span><span>{{ recommendation.fat_g }} g</span></li>
+        <li><span>Fiber</span><span>{{ recommendation.fiber_g }} g</span></li>
+      </ul>
+      <p class="hint">An estimate from your height, weight, age ({{ recommendation.age }}), sex and {{ recommendation.activity_label | lower | replace(' — ', ', ') }}. Your body uses about {{ recommendation.bmr | money }} kcal at rest.</p>
+      <p class="hint">It's your daily target unless you set your own in <a href="{{ url_for('settings') }}">Settings</a>.</p>
+    {% else %}
+      <p class="muted">Add your height, birth date and sex on the <a href="{{ url_for('health') }}">Health page</a>, and one weight, to get a daily estimate.</p>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

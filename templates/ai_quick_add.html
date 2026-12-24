@@ -1,31 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Quick add — Life Hub{% endblock %}
-{% block meta_description %}Quickly add transactions, meals, reminders, or to-dos to Life Hub using natural language.{% endblock %}
+{% block title %}Quick add | LifeHub{% endblock %}
+{% block meta_description %}Say it in a sentence and it's filed in the right place.{% endblock %}
 {% block content %}
-<h1>Quick add</h1>
-
-<div class="card wide">
-  {% if not ai_available %}
-    <p class="muted">⚠️ AI isn't set up on this server yet — an admin needs to configure it.</p>
+<div class="page-head"><div><h1>Quick add</h1><p>Say it in a sentence. Several things at once is fine.</p></div></div>
+<section class="card">
+  {% if not ai_available %}<p class="muted">The assistant isn't set up on this server yet. The Add button at the top understands plain sentences without it.</p>
   {% else %}
-    <p class="muted">
-      Type a sentence and it'll land in the right place — a transaction, a
-      logged meal, a reminder, or a to-do. A couple of examples:
-    </p>
-    <ul class="muted" style="margin: 0 0 16px 22px;">
-      <li>"spent 350 on groceries at the market"</li>
-      <li>"ate a plate of shiro with injera for lunch"</li>
-      <li>"remind me to renew my passport on October 3rd"</li>
-      <li>"call the landlord about the leak"</li>
-    </ul>
     <form method="post" class="inline-form" data-loading-text="Thinking…">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <textarea name="text" rows="3" style="width:100%; resize:vertical;" placeholder="Type it however you'd say it..." required autofocus></textarea>
-      <button type="submit">Add it</button>
+      <label class="wide-field">What happened, or what's next? <textarea name="text" rows="3" placeholder="Had shiro for lunch, cost me 180, and remind me to renew my passport on 3 October" required autofocus></textarea></label>
+      <button type="submit">Add</button>
     </form>
-    <p class="muted" style="margin-top:10px;">
-      Nutrition values for foods are AI estimates — check them on the Nutrition page and edit if they look off.
-    </p>
+    <p class="hint">Calories for food are estimates. Check them on the Nutrition page if one looks off.</p>
   {% endif %}
-</div>
+</section>
 {% endblock %}

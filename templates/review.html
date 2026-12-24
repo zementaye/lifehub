@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Week in review | LifeHub{% endblock %}
+{% block meta_description %}How your week went: habits, money, food and movement on one page.{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ 'This week' if week.is_current else 'Week in review' }}</h1>
+    <p>{{ week.label }}{% if ethiopian %}. {{ ethiopian[0].month_name }} {{ ethiopian[0].day }} to {{ ethiopian[1].label }}{% endif %}</p>
+  </div>
+  <div class="page-actions pager">
+    <a class="btn secondary" href="{{ url_for('review', week=week.offset - 1) }}">{{ icon('chevron-left') }}Earlier</a>
+    {% if not week.is_current %}<a class="btn secondary" href="{{ url_for('review', week=week.offset + 1) if week.offset < -1 else url_for('review') }}">Later{{ icon('chevron-right') }}</a>{% endif %}
+  </div>
+</div>
+
+<section class="card" aria-labelledby="rv-h">
+  <div class="card-head"><h2 id="rv-h">{% if week.habit_rate is none %}Habits{% elif week.habit_rate == 100 %}Every habit, every day{% else %}{{ week.habit_done }} of {{ week.habit_possible }} daily habits done{% endif %}</h2><a href="{{ url_for('habits') }}">Habits</a></div>
+  {% if week.habit_rate is none %}
+    <p class="muted">No daily habits this week. Add one and each day here grows a petal per habit done.</p>
+  {% else %}
+    <div class="week-days">
+      {% for d in week.days %}
+        <div class="week-day {{ 'today' if d.today }} {{ 'full' if d.full }}">
+          <svg viewBox="0 0 34 34" role="img" aria-label="{{ d.name }}: {{ d.done }} of {{ d.total }}">
+            {% set petals = [d.total, 1] | max %}
+            {% for i in range(petals) %}<ellipse class="p {{ 'on' if i < d.done }}" cx="17" cy="8" rx="{{ [4.4, 24 / petals] | min | round(1) }}" ry="7" transform="rotate({{ (360 / petals * i) | round(1) }} 17 17)"/>{% endfor %}
+            <circle class="c" cx="17" cy="17" r="4"/>
+          </svg>
+          <strong>{% if d.future %}&nbsp;{% else %}{{ d.done }} of {{ d.total }}{% endif %}</strong><span>{{ d.name }}</span>
+        </div>
+      {% endfor %}
+    </div>
+    <ul class="plain-list">
+      {% for h in week.per_habit %}<li><span>{{ h.title }}</span><span class="meta">{{ h.done }} of {{ h.of }} day{{ 's' if h.of != 1 }}</span></li>{% endfor %}
+    </ul>
+  {% endif %}
+</section>
+
+<div class="pair">
+  <section class="card" aria-labelledby="rv-m">
+    <div class="card-head"><h2 id="rv-m">Spent</h2><a href="{{ url_for('budget', month=week.start.strftime('%Y-%m')) }}">Budget</a></div>
+    <p class="figure">{{ week.spent | money }} <small>{{ currency }}</small></p>
+    {% set diff = week.spent - week.prev_spent %}
+    {% if week.prev_spent %}<p class="muted">{{ diff | abs | money }} {{ 'more' if diff > 0 else 'less' }} than {{ 'the same days last week' if week.is_current else 'the week before' }}</p>{% endif %}
+    {% for t in week.top %}
+      <div class="budget-bar-row"><div class="budget-bar-label"><span>{{ t.name }}</span><span>{{ t.total | money }}</span></div><div class="budget-bar-track"><div class="budget-bar-fill" data-target-pct="{{ t.total / week.spent * 100 if week.spent else 0 }}"></div></div></div>
+    {% endfor %}
+  </section>
+  <section class="card" aria-labelledby="rv-b">
+    <div class="card-head"><h2 id="rv-b">Body</h2><a href="{{ url_for('health') }}">Health</a></div>
+    <ul class="plain-list num">
+      <li><span>Weight</span><span>{% if week.weight %}{{ week.weight }} kg{% if week.weight_change %} <span class="muted">({{ '%+.1f' | format(week.weight_change) | replace('-', '−') }})</span>{% endif %}{% else %}<span class="muted">Not logged</span>{% endif %}</span></li>
+      <li><span>Workouts and activities</span><span>{{ week.activities }}{% if week.minutes %} <span class="muted">({{ week.minutes }} min)</span>{% endif %}</span></li>
+      <li><span>Average calories</span><span>{% if week.avg_calories %}{{ week.avg_calories | money }} <span class="muted">over {{ week.food_days }} logged day{{ 's' if week.food_days != 1 }}</span>{% else %}<span class="muted">Not logged</span>{% endif %}</span></li>
+      <li><span>Average protein</span><span>{% if week.avg_protein %}{{ week.avg_protein }} g{% else %}<span class="muted">Not logged</span>{% endif %}</span></li>
+    </ul>
+  </section>
+  <section class="card" aria-labelledby="rv-t">
+    <div class="card-head"><h2 id="rv-t">Finished</h2><a href="{{ url_for('reminders') }}">To do</a></div>
+    {% if week.todos_done %}
+      <ul class="plain-list">{% for t in week.todos_done %}<li><span>{{ t.title }}</span>{{ icon('check') }}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">No to-dos ticked off this week.</p>{% endif %}
+    {% if week.open_todos %}<p class="muted">{{ week.open_todos }} still open</p>{% endif %}
+  </section>
+  {% if week.is_current %}
+  <section class="card" aria-labelledby="rv-a">
+    <div class="card-head"><h2 id="rv-a">The next seven days</h2><a href="{{ url_for('calendar_view') }}">Calendar</a></div>
+    {% if week.ahead %}
+      <ul class="plain-list">{% for r in week.ahead %}<li><span>{{ r.title }}</span><span class="meta">{{ r.next_due | nicedate }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted">Nothing with a date yet.</p>{% endif %}
+  </section>
+  {% endif %}
+</div>
+
+<section class="card" aria-labelledby="rv-n">
+  <h3 id="rv-n">One thing to remember about this week</h3>
+  <form method="post" action="{{ url_for('review_note') }}" class="inline-form">
+    <input type="hidden" name="week" value="{{ week.offset }}">
+    <label class="wide-field"><span class="sr-only">Your note</span><textarea name="body" rows="2" maxlength="2000" placeholder="What went well, or what you'd do differently" required></textarea></label>
+    <button type="submit">Save to Notes</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,21 +1,19 @@
 {% extends "admin_base.html" %}
-{% block title %}Admin · Audit log — Life Hub{% endblock %}
+{% block title %}Audit log | LifeHub admin{% endblock %}
 {% block content %}
 <div class="admin-topbar">
   <h1>Audit log</h1>
-  <span class="admin-badge">Admin console</span>
 </div>
 <p class="muted" id="admin-audit-count">
-  {{ entries | length }} entr{{ 'y' if entries | length == 1 else 'ies' }} shown{% if q %} for "{{ q }}"{% endif %}
-  — most recent 300, newest first.
+  {{ entries | length }} entr{{ 'y' if entries | length == 1 else 'ies' }} shown{% if q %} for "{{ q }}"{% endif %}. Newest first, up to 300.
 </p>
 
 <div class="card wide">
   <form method="get" action="{{ url_for('admin_audit_log') }}" class="inline-form" id="admin-audit-search-form">
-    <label>Search by email (actor or target) <input type="text" name="q" value="{{ q }}" placeholder="e.g. jane@" id="admin-audit-search-input" autocomplete="off"></label>
+    <label>Search by email (actor or target) <input type="text" name="q" value="{{ q }}" placeholder="jane@" id="admin-audit-search-input" autocomplete="off"></label>
     <button type="submit">Search</button>
-    <a href="{{ url_for('admin_audit_log') }}"><button type="button" class="secondary" id="admin-audit-clear" style="{{ '' if q else 'display:none;' }}">Clear</button></a>
-    <a href="{{ url_for('admin_audit_log_export', q=q) }}" id="admin-audit-export"><button type="button" class="secondary">Export CSV</button></a>
+    <a class="btn secondary" href="{{ url_for('admin_audit_log') }}" id="admin-audit-clear" style="{{ '' if q else 'display:none;' }}">Clear</a>
+    <a class="btn secondary" href="{{ url_for('admin_audit_log_export', q=q) }}" id="admin-audit-export">Export CSV</a>
   </form>
 </div>
 

@@ -38,99 +38,101 @@ window.LIFEHUB_CSRF_TOKEN = (function () {
   }, true);
 })();
 
-// Light/dark mode toggle. Theme is applied pre-paint by an inline script in
-// base.html (to avoid a flash); this just wires up the switch and persists
-// the choice for next time.
+// Appearance (Settings): theme and colour. Both are applied before first
+// paint by static/theme.js; this wires the controls and stores the choice.
+// Theme "system" stores nothing, so the device setting keeps deciding.
 (function () {
-  const body = document.body;
-  const switchEl = document.getElementById('modeSwitch');
-  const rocker = document.getElementById('modeRocker');
-  const label = document.getElementById('modeLabel');
-  if (!switchEl) return;
-
-  function reflect() {
-    const light = body.dataset.theme === 'light';
-    rocker.classList.toggle('on', light);
-    label.textContent = light ? 'LIGHT' : 'DARK';
-  }
-
-  function setTheme(theme) {
-    body.dataset.theme = theme;
-    localStorage.setItem('lifehub-theme', theme);
-    reflect();
-  }
-
-  reflect();
-  switchEl.addEventListener('click', () => {
-    setTheme(body.dataset.theme === 'light' ? 'dark' : 'light');
-  });
-  switchEl.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); switchEl.click(); }
-  });
-  switchEl.tabIndex = 0;
-})();
-
-// Color palette picker (Settings → Appearance). Same pre-paint pattern as
-// the theme switch above: base.html applies the saved palette before first
-// paint, this just wires up the swatches and persists the choice.
-(function () {
-  const picker = document.getElementById('palettePicker');
-  if (!picker) return;
-  const body = document.body;
-  const swatches = picker.querySelectorAll('.palette-swatch');
-
-  function reflect() {
-    const current = body.dataset.palette || 'amber';
-    swatches.forEach((sw) => sw.classList.toggle('selected', sw.dataset.palette === current));
-  }
-
-  function setPalette(palette) {
-    body.dataset.palette = palette;
-    localStorage.setItem('lifehub-palette', palette);
-    reflect();
-  }
-
-  reflect();
-  swatches.forEach((sw) => {
-    sw.addEventListener('click', () => setPalette(sw.dataset.palette));
-  });
-})();
-
-// One-off client-side flash message. Used only by the note delete-
-// animation handler above: since that submits over fetch() instead of a
-// normal form navigation (to run in parallel with the shake/explode
-// animation), it bypasses the server's usual flash-then-redirect — so the
-// bulk-delete count message gets stashed here and replayed on reload.
-// Runs before the auto-dismiss block below so the injected .flash-msg
-// gets picked up by it automatically.
-(function () {
-  document.addEventListener('DOMContentLoaded', () => {
-    const msg = sessionStorage.getItem('lifehub-pending-flash');
-    if (!msg) return;
-    sessionStorage.removeItem('lifehub-pending-flash');
-    const content = document.querySelector('.content');
-    if (!content) return;
-    const container = document.createElement('div');
-    container.className = 'flash';
-    const el = document.createElement('div');
-    el.className = 'flash-msg';
-    el.textContent = msg;
-    container.appendChild(el);
-    content.insertBefore(container, content.firstChild);
-  });
-})();
-
-// Auto-dismiss flash messages ("Note added: ...", etc.) after a few seconds
-// instead of leaving them sitting on screen until the next page load.
-(function () {
-  document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('.flash-msg').forEach((msg, i) => {
-      setTimeout(() => {
-        msg.classList.add('flash-out');
-        msg.addEventListener('transitionend', () => msg.remove(), { once: true });
-      }, 3500 + i * 300); // stagger slightly if there are several at once
+  const root = document.documentElement;
+  document.querySelectorAll('input[name="theme"]').forEach((radio) => {
+    radio.checked = radio.value === (localStorage.getItem('lifehub-theme') || 'system');
+    radio.addEventListener('change', () => {
+      if (radio.value === 'system') localStorage.removeItem('lifehub-theme');
+      else localStorage.setItem('lifehub-theme', radio.value);
+      window.LIFEHUB_APPLY_THEME();
     });
   });
+
+  const swatches = document.querySelectorAll('.palette-swatch');
+  function reflect() {
+    swatches.forEach((sw) => {
+      const on = sw.dataset.palette === (root.dataset.palette || 'amber');
+      sw.classList.toggle('selected', on);
+      sw.setAttribute('aria-pressed', String(on));
+    });
+  }
+  swatches.forEach((sw) => sw.addEventListener('click', () => {
+    localStorage.setItem('lifehub-palette', sw.dataset.palette);
+    window.LIFEHUB_APPLY_THEME();
+    reflect();
+  }));
+  reflect();
+})();
+
+// Toasts. Server messages arrive as .flash-msg elements; anything done
+// without a page load calls lifehubToast(text, { undo }) for the same look.
+(function () {
+  function host() {
+    let el = document.querySelector('.flash');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'flash';
+      el.setAttribute('role', 'status');
+      (document.querySelector('.shell') || document.body).appendChild(el);
+    }
+    return el;
+  }
+  function expire(msg, ms) {
+    let timer = setTimeout(leave, ms);
+    function leave() {
+      msg.classList.add('flash-out');
+      setTimeout(() => msg.remove(), 220);
+    }
+    // Someone reading it, or reaching for Undo, gets as long as they need.
+    msg.addEventListener('pointerenter', () => clearTimeout(timer));
+    msg.addEventListener('focusin', () => clearTimeout(timer));
+    msg.addEventListener('pointerleave', () => { timer = setTimeout(leave, 2500); });
+    return leave;
+  }
+
+  window.lifehubToast = function (text, opts) {
+    const msg = document.createElement('div');
+    msg.className = 'flash-msg';
+    const span = document.createElement('span');
+    span.textContent = text;
+    msg.appendChild(span);
+    const leave = expire(msg, opts && opts.undo ? 8000 : 4500);
+    if (opts && opts.undo) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'Undo';
+      btn.addEventListener('click', () => { leave(); opts.undo(); });
+      msg.appendChild(btn);
+    }
+    host().appendChild(msg);
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    if (document.body.classList.contains('auth-page')) return; // stays put there
+    document.querySelectorAll('.flash-msg').forEach((msg, i) => expire(msg, 5000 + i * 800));
+    const pending = sessionStorage.getItem('lifehub-pending-flash');
+    if (!pending) return;
+    sessionStorage.removeItem('lifehub-pending-flash');
+    const data = JSON.parse(pending);
+    window.lifehubToast(data.text, data.undo && { undo: () => window.lifehubUndo(data.undo) });
+  });
+
+  // Take back a quick capture, then refresh so every total is right again.
+  window.lifehubUndo = function (what) {
+    fetch('/capture/undo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.LIFEHUB_CSRF_TOKEN || '' },
+      body: JSON.stringify(what),
+    }).then((r) => r.json()).then((d) => {
+      if (!d.ok) { window.lifehubToast('Too late to undo that here. Delete it from its own page.'); return; }
+      sessionStorage.setItem('lifehub-pending-flash', JSON.stringify({ text: 'Undone' }));
+      window.location.reload();
+    }).catch(() => window.lifehubToast('Could not reach the server. Try again.'));
+  };
 })();
 
 // Habit/to-do checkboxes: tick instantly instead of waiting on a full page
@@ -164,9 +166,10 @@ window.LIFEHUB_CSRF_TOKEN = (function () {
         method: 'POST',
         keepalive: true,
         headers: { 'X-CSRFToken': window.LIFEHUB_CSRF_TOKEN || '' },
-      }).catch(() => {
-        // Best-effort — if this fails the state just reverts on next reload,
-        // no dangling UI to clean up since we already updated optimistically.
+      }).then((res) => { if (!res.ok) throw new Error(res.status); }).catch(() => {
+        // It didn't save, so don't leave a tick that isn't true.
+        entry.revert();
+        window.lifehubToast("That didn't save. Check your connection and try again.");
       });
     }
   }
@@ -181,13 +184,19 @@ window.LIFEHUB_CSRF_TOKEN = (function () {
     const itemId = li ? li.dataset.itemId : null;
     if (!li || !btn || !itemId) return;
 
+    function paint(done) {
+      li.classList.toggle('done', done);
+      li.classList.toggle('pop', done);
+      btn.classList.toggle('checked', done);
+      btn.setAttribute('aria-label', done ? 'Mark not done' : 'Mark done');
+      document.dispatchEvent(new CustomEvent('lifehub:tick', { detail: { id: itemId, done, li } }));
+    }
+
     form.addEventListener('submit', (e) => {
       e.preventDefault();
 
       const willBeDone = !li.classList.contains('done');
-      li.classList.toggle('done', willBeDone);
-      btn.classList.toggle('checked', willBeDone);
-      btn.setAttribute('aria-label', willBeDone ? 'Mark not done' : 'Mark done');
+      paint(willBeDone);
 
       const url = willBeDone ? form.dataset.checkUrl : form.dataset.uncheckUrl;
 
@@ -195,6 +204,7 @@ window.LIFEHUB_CSRF_TOKEN = (function () {
       if (existing) clearTimeout(existing.timer);
       pending.set(itemId, {
         url,
+        revert: () => paint(!willBeDone),
         timer: setTimeout(() => flush(itemId, false), SAVE_DELAY),
       });
     });
@@ -232,7 +242,7 @@ window.LIFEHUB_CSRF_TOKEN = (function () {
     const indicator = form.querySelector('.save-indicator');
     const showStatus = (ok) => {
       if (!indicator) return;
-      indicator.textContent = ok ? 'Saved' : 'Could not save — try again';
+      indicator.textContent = ok ? 'Saved' : 'Not saved. Try again';
       indicator.classList.toggle('save-indicator-error', !ok);
       indicator.classList.add('show');
       setTimeout(() => indicator.classList.remove('show'), ok ? 1400 : 3000);
@@ -307,25 +317,29 @@ window.LIFEHUB_CSRF_TOKEN = (function () {
       const data = await resp.json();
       renderResults(data.results || []);
     } catch (e) {
-      resultsBox.innerHTML = '<p class="muted">Search failed — try again.</p>';
+      resultsBox.innerHTML = '<p class="muted">Search didn\'t go through. Try again.</p>';
     }
   }
 
   function renderResults(results) {
     if (results.length === 0) {
-      resultsBox.innerHTML = '<p class="muted">No matches found.</p>';
+      resultsBox.innerHTML = '<p class="muted">No match. Try a simpler word, or add it as your own food.</p>';
       return;
     }
     resultsBox.innerHTML = '';
     results.forEach((r) => {
-      const div = document.createElement('div');
+      const div = document.createElement('button');
+      div.type = 'button';
       div.className = 'search-result';
       const tag = r.generic
-        ? '<span class="tag">generic</span>'
-        : `<span class="tag">branded${r.brand ? ': ' + escapeHtml(r.brand) : ''}</span>`;
+        ? ''
+        : `<span class="tag">${r.brand ? escapeHtml(r.brand) : 'Branded'}</span>`;
       div.innerHTML = `<div class="sr-name">${escapeHtml(r.name)} ${tag}</div>
-        <div class="sr-macro">${Math.round(r.calories)} cal · ${round1(r.protein_g)}g protein · ${round1(r.carbs_g)}g carbs · ${round1(r.fat_g)}g fat — per 100g</div>`;
-      div.addEventListener('click', () => selectFood(r));
+        <div class="sr-macro">${Math.round(r.calories)} kcal, ${round1(r.protein_g)} g protein, ${round1(r.carbs_g)} g carbs, ${round1(r.fat_g)} g fat per 100 g</div>`;
+      div.addEventListener('click', () => {
+        resultsBox.querySelectorAll('.search-result').forEach((b) => b.setAttribute('aria-pressed', String(b === div)));
+        selectFood(r);
+      });
       resultsBox.appendChild(div);
     });
   }
@@ -337,8 +351,9 @@ window.LIFEHUB_CSRF_TOKEN = (function () {
     document.getElementById('log-carbs').value = r.carbs_g;
     document.getElementById('log-fat').value = r.fat_g;
     document.getElementById('log-fiber').value = r.fiber_g;
-    preview.textContent = `Selected: ${r.name} — ${Math.round(r.calories)} cal per 100g. Enter how many grams you actually ate below.`;
+    preview.textContent = `${r.name}, ${Math.round(r.calories)} kcal per 100 g`;
     logForm.style.display = 'flex';
+    logForm.dispatchEvent(new CustomEvent('lifehub:food', { detail: r }));
   }
 
   function round1(n) { return Math.round((n || 0) * 10) / 10; }
@@ -349,116 +364,38 @@ window.LIFEHUB_CSRF_TOKEN = (function () {
   }
 })();
 
-// Count-up animation for any [data-countup] stat number, and animated
-// fill-in for any .animated-fill progress bar. Runs on every page.
-(function () {
-  function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
-
-  function animateCountUp(el) {
-    const target = parseFloat(el.dataset.countup);
-    if (isNaN(target)) return;
-    const duration = 800;
-    const start = performance.now();
-    const isNegative = target < 0;
-    const absTarget = Math.abs(target);
-
-    function frame(now) {
-      const t = Math.min((now - start) / duration, 1);
-      const value = Math.round(absTarget * easeOutCubic(t));
-      el.textContent = (isNegative ? '-' : '') + value.toLocaleString();
-      if (t < 1) requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
-  }
-
-  function animateFills() {
-    document.querySelectorAll('.animated-fill').forEach((el) => {
-      const pct = parseFloat(el.dataset.targetPct);
-      if (isNaN(pct)) return;
-      // Force layout so the browser registers width:0 first, otherwise it
-      // may jump straight to the target instead of animating.
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          el.style.width = Math.max(0, Math.min(pct, 100)) + '%';
-        });
-      });
-    });
-  }
-
-  document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('[data-countup]').forEach(animateCountUp);
-    animateFills();
+// Progress bars get their width here; the numbers are already in the HTML.
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('[data-target-pct]').forEach((el) => {
+    const pct = parseFloat(el.dataset.targetPct);
+    if (!isNaN(pct)) el.style.width = Math.max(0, Math.min(pct, 100)) + '%';
   });
-})();
+});
 
-// Grouped nav: desktop dropdowns (Health/Vault/Tasks in .topnav) and the
-// mobile sidebar drawer. Runs on every page.
+// Menu: a fixed sidebar on wide screens, a sheet from the bottom on phones.
 (function () {
   document.addEventListener('DOMContentLoaded', () => {
-    // --- Desktop dropdown groups ---
-    const groups = document.querySelectorAll('.nav-group');
-    function closeAllGroups(except) {
-      groups.forEach((g) => { if (g !== except) g.classList.remove('open'); });
-    }
-    groups.forEach((group) => {
-      const toggle = group.querySelector('.nav-group-toggle');
-      if (!toggle) return;
-      toggle.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const willOpen = !group.classList.contains('open');
-        closeAllGroups(group);
-        group.classList.toggle('open', willOpen);
-      });
-    });
-    document.addEventListener('click', () => closeAllGroups(null));
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAllGroups(null); });
-
-    // --- Mobile sidebar drawer ---
     const sidebar = document.getElementById('sidebar');
-    const sidebarToggle = document.getElementById('sidebarToggle');
-    const sidebarClose = document.getElementById('sidebarClose');
-    const sidebarBackdrop = document.getElementById('sidebarBackdrop');
-    if (!sidebar || !sidebarToggle) return;
-
-    function openSidebar() {
-      sidebar.classList.add('open');
-      sidebar.setAttribute('aria-hidden', 'false');
-      if (sidebarBackdrop) sidebarBackdrop.classList.add('open');
-      sidebarToggle.setAttribute('aria-expanded', 'true');
+    const toggle = document.getElementById('sidebarToggle');
+    const backdrop = document.getElementById('sidebarBackdrop');
+    if (!sidebar || !toggle) return;
+    function set(open) {
+      sidebar.classList.toggle('open', open);
+      backdrop.classList.toggle('open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) document.getElementById('sidebarClose').focus();
+      else if (sidebar.contains(document.activeElement)) toggle.focus();
     }
-    function closeSidebar() {
-      sidebar.classList.remove('open');
-      sidebar.setAttribute('aria-hidden', 'true');
-      if (sidebarBackdrop) sidebarBackdrop.classList.remove('open');
-      sidebarToggle.setAttribute('aria-expanded', 'false');
-    }
-
-    sidebarToggle.addEventListener('click', (e) => {
-      e.stopPropagation();
-      sidebar.classList.contains('open') ? closeSidebar() : openSidebar();
+    toggle.addEventListener('click', () => set(!sidebar.classList.contains('open')));
+    document.getElementById('sidebarClose').addEventListener('click', () => set(false));
+    backdrop.addEventListener('click', () => set(false));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && sidebar.classList.contains('open')) set(false);
     });
-    if (sidebarClose) sidebarClose.addEventListener('click', closeSidebar);
-    if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', closeSidebar);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSidebar(); });
   });
 })();
 
-// Note delete: two-phase animation. Hooked into the shared confirm modal
-// below — once a note delete (single card or bulk selection) is
-// confirmed, the matching card(s) first shake with mounting intensity
-// ("distress", starting slow and speeding up, while the delete is
-// effectively in flight) and then burst apart all at once ("explode":
-// flash + particle scatter + fade). The explosion is the only "it's
-// deleting" signal for these two forms — the generic full-page
-// "Deleting…" overlay (see the submit listener further down) is turned
-// off for them entirely via a static `data-no-loading` attribute on the
-// forms in notes.html, so there's nothing left showing once the card is
-// gone. Every other data-confirm form on the site (habits, budgets,
-// images, users, etc.) isn't touched: it calls `done()` immediately,
-// same as before this existed, and still gets the normal overlay.
-const NOTE_DISTRESS_MS = 700;
-const NOTE_EXPLODE_MS = 480;
-
+// Deleted note cards fade out while the request runs, then the page reloads.
 function getNoteDeleteCards(form) {
   if (form.classList.contains('note-delete-form')) {
     const card = form.closest('.note-card');
@@ -470,51 +407,6 @@ function getNoteDeleteCards(form) {
       .filter(Boolean);
   }
   return [];
-}
-
-function spawnExplosion(card) {
-  const rect = card.getBoundingClientRect();
-
-  const flash = document.createElement('div');
-  flash.className = 'note-explode-flash';
-  card.appendChild(flash);
-
-  const particles = document.createElement('div');
-  particles.className = 'note-disintegrate-particles';
-  const count = 30;
-  for (let i = 0; i < count; i++) {
-    const p = document.createElement('span');
-    const angle = Math.random() * Math.PI * 2;
-    const dist = 70 + Math.random() * 160; // wider spray for an explosion vs a gradual drift
-    p.style.setProperty('--px', `${Math.random() * rect.width}px`);
-    p.style.setProperty('--py', `${Math.random() * rect.height}px`);
-    p.style.setProperty('--size', `${3 + Math.random() * 5}px`);
-    p.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
-    p.style.setProperty('--dy', `${Math.sin(angle) * dist - 22}px`); // slight upward bias
-    p.style.setProperty('--pdelay', `${Math.random() * 40}ms`); // near-simultaneous, not a slow trickle
-    particles.appendChild(p);
-  }
-  card.appendChild(particles);
-}
-
-function playNoteDeleteAnimation(form, done) {
-  const cards = getNoteDeleteCards(form);
-  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (cards.length === 0 || reduceMotion) { done(); return; }
-
-  // Phase 1: distress — accelerating shake (see the keyframe spacing in
-  // style.css) while the delete is effectively already underway.
-  cards.forEach((card) => card.classList.add('note-distress'));
-
-  setTimeout(() => {
-    // Phase 2: explode — swap the shake for a flash + particle burst, then done.
-    cards.forEach((card) => {
-      card.classList.remove('note-distress');
-      card.classList.add('note-exploding');
-      spawnExplosion(card);
-    });
-    setTimeout(done, NOTE_EXPLODE_MS);
-  }, NOTE_DISTRESS_MS);
 }
 
 // Shared delete/destructive-action confirmation modal (see the markup in
@@ -532,6 +424,7 @@ function playNoteDeleteAnimation(form, done) {
   const okBtn = document.getElementById('confirm-modal-ok');
   const cancelBtn = document.getElementById('confirm-modal-cancel');
   let pendingForm = null;
+  let returnTo = null;
 
   function open(form) {
     pendingForm = form;
@@ -554,8 +447,11 @@ function playNoteDeleteAnimation(form, done) {
     subEl.style.display = note ? '' : 'none';
 
     overlay.style.display = 'flex';
+    returnTo = document.activeElement;
+    cancelBtn.focus();
   }
   function close() {
+    if (pendingForm && returnTo) returnTo.focus();
     pendingForm = null;
     overlay.style.display = 'none';
   }
@@ -574,54 +470,39 @@ function playNoteDeleteAnimation(form, done) {
   cancelBtn.addEventListener('click', close);
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && overlay.style.display !== 'none') close();
+    if (overlay.style.display === 'none') return;
+    if (e.key === 'Escape') close();
+    if (e.key === 'Tab') { // keep focus on the two answers
+      e.preventDefault();
+      (document.activeElement === cancelBtn ? okBtn : cancelBtn).focus();
+    }
   });
   okBtn.addEventListener('click', () => {
     const form = pendingForm;
     if (!form) return;
     close();
 
-    const explodingCards = getNoteDeleteCards(form);
-    if (explodingCards.length === 0) {
-      // Ordinary delete (habits, budget, users, etc.) — unchanged: submit
-      // right away and let the normal full-page navigation handle it.
+    const cards = getNoteDeleteCards(form);
+    if (cards.length === 0) {
+      // Ordinary delete (habits, budget, users, etc.): a normal submit.
       form.dataset.confirmed = '1';
       form.requestSubmit ? form.requestSubmit() : form.submit();
       return;
     }
 
-    // Note delete(s): previously the real request only started AFTER the
-    // ~1.2s shake+explode finished playing, so the total wait was that
-    // animation time PLUS the full server round-trip stacked on top —
-    // a dead pause between "card explodes" and "page actually reloads".
-    // Firing the request now, in parallel with the animation, makes the
-    // two overlap instead: the reload lands right as the animation
-    // finishes (same total time on a fast connection, and never worse
-    // than the slower of the two on a slow one).
-    const isBulk = form.id === 'notes-bulk-form';
-    const noteCount = explodingCards.length;
     const formData = new FormData(form);
-
-    const requestDone = fetch(form.action, { method: 'POST', body: formData })
-      .then((res) => ({ ok: res.ok }))
-      .catch(() => ({ ok: false }));
-    const animationDone = new Promise((resolve) => playNoteDeleteAnimation(form, resolve));
-
-    Promise.all([requestDone, animationDone]).then(([result]) => {
-      if (result.ok && isBulk) {
-        // bulk_delete_notes() normally flashes "Deleted N notes." on the
-        // redirect this fetch just followed silently — stash the same
-        // message so the reload below still shows it. (Single-note
-        // delete_note() has no flash to preserve here.)
-        sessionStorage.setItem(
-          'lifehub-pending-flash',
-          `Deleted ${noteCount} note${noteCount === 1 ? '' : 's'}.`
-        );
-      }
+    cards.forEach((card) => card.classList.add('leaving'));
+    fetch(form.action, { method: 'POST', body: formData }).then((res) => {
+      if (!res.ok) throw new Error(res.status);
+      sessionStorage.setItem('lifehub-pending-flash', JSON.stringify({
+        text: cards.length === 1 ? 'Note deleted' : `${cards.length} notes deleted`,
+      }));
       window.location.reload();
+    }).catch(() => {
+      cards.forEach((card) => card.classList.remove('leaving'));
+      window.lifehubToast("Couldn't delete. Check your connection and try again.");
     });
   });
-
 
   // Safety net if the page is restored from bfcache mid-confirm.
   window.addEventListener('pageshow', close);
@@ -636,8 +517,7 @@ function playNoteDeleteAnimation(form, done) {
 (function () {
   const overlay = document.createElement('div');
   overlay.className = 'page-loading-overlay';
-  overlay.setAttribute('aria-hidden', 'true');
-  overlay.innerHTML = '<div class="page-loading-spinner"></div><div class="page-loading-text">Saving…</div>';
+  overlay.innerHTML = '<div class="page-loading-text" role="status">Saving…</div>';
   const textEl = overlay.querySelector('.page-loading-text');
 
   function mountOverlay() {
@@ -698,53 +578,7 @@ function playNoteDeleteAnimation(form, done) {
   });
 })();
 
-// HUD ambient starfield. Purely decorative dots scattered behind the
-// content (see #hud-stars in base.html / CSS keyframes in style.css).
-// Skipped entirely under prefers-reduced-motion since it's animation-only.
-(function () {
-  const field = document.getElementById('hud-stars');
-  if (!field) return;
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-  const COUNT = 70;
-  const frag = document.createDocumentFragment();
-  for (let i = 0; i < COUNT; i++) {
-    const s = document.createElement('span');
-    s.style.left = Math.random() * 100 + '%';
-    s.style.top = Math.random() * 100 + '%';
-    s.style.animationDelay = (Math.random() * 4) + 's';
-    const big = Math.random() < 0.15;
-    s.style.width = s.style.height = big ? '3px' : '1.5px';
-    frag.appendChild(s);
-  }
-  field.appendChild(frag);
-})();
-
-// HUD panel tilt. Every .card gets a subtle mouse-tracked 3D tilt toward
-// the cursor, matching the Command Deck mockup. Disabled under
-// prefers-reduced-motion, and skipped on touch-only devices where there's
-// no hover to track.
-(function () {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  if (window.matchMedia('(hover: none)').matches) return;
-
-  document.querySelectorAll('.card').forEach((card) => {
-    card.addEventListener('mousemove', (e) => {
-      const r = card.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - 0.5;
-      const y = (e.clientY - r.top) / r.height - 0.5;
-      card.style.transform =
-        `perspective(700px) rotateX(${(-y * 4).toFixed(2)}deg) rotateY(${(x * 4).toFixed(2)}deg) translateY(-2px)`;
-    });
-    card.addEventListener('mouseleave', () => {
-      card.style.transform = '';
-    });
-  });
-})();
-
-
-// Floating AI assistant popup (Ask / Quick Add). Replaces the old "AI" nav
-// dropdown — the markup lives in base.html (#ai-fab / #ai-popup), only
+// AI assistant popup (Ask / Quick Add), opened from the top bar. The markup lives in base.html (#ai-fab / #ai-popup), only
 // rendered for logged-in users. Talks to the JSON endpoints in app.py
 // (/api/ai/chat, /api/ai/quick-add) rather than the classic form-post
 // /ai/chat and /ai/quick-add pages, since this widget is on every page.
@@ -831,7 +665,7 @@ function playNoteDeleteAnimation(form, done) {
     if (!form) return;
     const thread = document.getElementById(threadId);
     const textarea = form.querySelector('textarea');
-    const button = form.querySelector('button');
+    const button = form.querySelector('button[type="submit"]');
 
     textarea.addEventListener('input', () => autoGrow(textarea));
     textarea.addEventListener('keydown', (e) => {
@@ -859,7 +693,7 @@ function playNoteDeleteAnimation(form, done) {
         onResult(thread, data);
       } catch (err) {
         thinking.remove();
-        addMessage(thread, "Couldn't reach the server — try again.", 'error');
+        addMessage(thread, "Couldn't reach the server. Try again.", 'error');
       } finally {
         textarea.disabled = false;
         button.disabled = false;

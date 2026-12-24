@@ -1,18 +1,10 @@
 {% extends "base.html" %}
-{% block title %}{{ heading }} — Life Hub{% endblock %}
+{% block title %}{{ heading }} | LifeHub{% endblock %}
 {% block content %}
-<h1>{{ heading }}</h1>
-
-<div class="card wide">
-  <p class="muted">
-    ⚠️ Save these backup codes somewhere safe — each one can be used once,
-    instead of your authenticator app, to log in if you lose access to it.
-    <strong>This is the only time they're shown.</strong> Any older backup
-    codes have been replaced and no longer work.
-  </p>
-  <div style="font-family: var(--font-mono); font-size: 1.05rem; line-height: 2; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; padding: 14px 18px; margin: 14px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 4px;">
-    {% for code in codes %}<span>{{ code }}</span>{% endfor %}
-  </div>
-  <a href="{{ url_for('profile') }}"><button type="button">Done — back to Profile</button></a>
-</div>
+<div class="page-head"><div><h1>{{ heading }}</h1><p>Each code signs you in once if you lose your phone.</p></div></div>
+<section class="card">
+  <p class="notice">Save these now. They won't be shown again, and any older codes have stopped working.</p>
+  <div class="code-box codes">{% for code in codes %}<span>{{ code }}</span>{% endfor %}</div>
+  <a class="btn" href="{{ url_for('profile') }}">I've saved them</a>
+</section>
 {% endblock %}

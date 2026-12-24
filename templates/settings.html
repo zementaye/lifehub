@@ -1,164 +1,75 @@
 {% extends "base.html" %}
-{% block title %}Settings — Life Hub{% endblock %}
-{% block meta_description %}Manage your Life Hub preferences, appearance, and account settings.{% endblock %}
+{% block title %}Settings | LifeHub{% endblock %}
+{% block meta_description %}Appearance, reminders, targets, region and backup.{% endblock %}
 {% block content %}
-<h1>Settings</h1>
+<div class="page-head"><div><h1>Settings</h1></div></div>
 
-<div class="card wide">
-  <h3>Appearance</h3>
-  <p class="muted">Switch between dark and light mode. Your choice is saved on this device.</p>
-  <div class="mode-switch" id="modeSwitch" role="switch" aria-checked="false" aria-label="Toggle light mode">
-    <span class="mode-rocker" id="modeRocker"></span>
-    <span class="mode-label" id="modeLabel">DARK</span>
+<section class="setting">
+  <div><h2>Appearance</h2><p>Saved on this device.</p></div>
+  <div>
+    <div class="segmented" role="radiogroup" aria-label="Theme">
+      <label><input type="radio" name="theme" value="system"><span>{{ icon('monitor', 's') }}Same as device</span></label>
+      <label><input type="radio" name="theme" value="light"><span>{{ icon('sun', 's') }}Light</span></label>
+      <label><input type="radio" name="theme" value="dark"><span>{{ icon('moon', 's') }}Dark</span></label>
+    </div>
+    <div class="palette-picker" id="palettePicker" role="group" aria-label="Accent colour">
+      {% for pid, pname, color in [('amber', 'Amber', '#F2B01E'), ('ocean', 'Ocean', '#1B6FAE'), ('sunset', 'Sunset', '#C2461E'), ('forest', 'Forest', '#2C7848'), ('grape', 'Grape', '#7449BA'), ('mono', 'Mono', '#26302B')] %}
+        <button type="button" class="palette-swatch" data-palette="{{ pid }}"><span class="palette-dots" style="background:{{ color }};box-shadow:0 0 0 1px var(--border)"></span>{{ pname }}</button>
+      {% endfor %}
+    </div>
   </div>
+</section>
 
-  <p class="muted" style="margin-top:18px;">Pick a color theme. Also saved on this device.</p>
-  <div class="palette-picker" id="palettePicker">
-    {% for pid, pname, colors in [
-      ('amber', 'Amber', ['#F0B23D', '#4CC9E8']),
-      ('ocean', 'Ocean', ['#3D8FF0', '#4CE0C7']),
-      ('sunset', 'Sunset', ['#F0703D', '#E85C8A']),
-      ('forest', 'Forest', ['#8FD14F', '#4CC98F']),
-      ('grape', 'Grape', ['#B98CE8', '#D14FC2']),
-      ('mono', 'Mono', ['#C7CCD3', '#8FD9E8']),
-    ] %}
-      <button type="button" class="palette-swatch" data-palette="{{ pid }}" aria-label="{{ pname }} theme">
-        <span class="palette-dots">
-          {% for c in colors %}<span style="background:{{ c }};"></span>{% endfor %}
-        </span>
-        <span class="palette-name">{{ pname }}</span>
-      </button>
-    {% endfor %}
+<section class="setting">
+  <div><h2>Telegram reminders</h2><p>To-dos, habits and expiring documents reach you as a message.</p></div>
+  <div>
+    {% if not tg_bot_configured %}<p class="notice">Reminders can't be sent from this server yet. An admin needs to set up the bot.</p>{% endif %}
+    <form method="post" action="{{ url_for('save_settings') }}" class="inline-form settings-form">
+      <div class="settings-fields"><label>Your chat ID <input type="text" name="tg_chat_id" value="{{ values.tg_chat_id }}" placeholder="123456789" inputmode="numeric"></label></div>
+      <button type="submit" class="settings-save-btn">Save</button>
+    </form>
+    <p class="hint">Message <a href="https://t.me/userinfobot" target="_blank" rel="noopener">@userinfobot</a> to get your ID. Then open the LifeHub bot and press Start, because Telegram only lets a bot write to people who wrote to it first.</p>
+    <form method="post" action="{{ url_for('test_notify') }}" data-loading-text="Sending…"><button type="submit" class="secondary">Send a test message</button></form>
   </div>
-</div>
+</section>
 
-<div class="card wide">
-  <h3>Notifications (Telegram)</h3>
-  {% if not tg_bot_configured %}
-    <p class="muted">⚠️ Notifications aren't set up on this server yet — an admin needs to configure the bot.</p>
-  {% else %}
-    <p class="muted">Message <a href="https://t.me/userinfobot" target="_blank">@userinfobot</a> to find your chat ID, then enter it below. Note: Telegram won't let a bot message you until you've sent <em>it</em> a message first (open the bot and hit Start) — the most common cause of "chat not found" even with the right chat ID.</p>
-  {% endif %}
-  <form method="post" action="{{ url_for('save_settings') }}" class="inline-form settings-form">
-    <div class="settings-fields">
-      <label>Your chat ID <input type="text" name="tg_chat_id" value="{{ values.tg_chat_id }}" placeholder="e.g. 123456789"></label>
-    </div>
-    <button type="submit" class="settings-save-btn">Save</button>
-  </form>
-  <form method="post" action="{{ url_for('test_notify') }}" style="margin-top:10px;" data-loading-text="Sending…">
-    <button type="submit" class="secondary">Send test notification</button>
-  </form>
-</div>
+<section class="setting">
+  <div><h2>Daily food targets</h2><p>Leave empty to use the estimate on the Nutrition page.</p></div>
+  <div>
+    <form method="post" action="{{ url_for('save_settings') }}" class="inline-form settings-form">
+      <div class="settings-fields">
+        <label>Calories <input type="number" name="nutrition_goal_calories" value="{{ values.nutrition_goal_calories }}" inputmode="numeric"></label>
+        <label>Protein in grams <input type="number" name="nutrition_goal_protein" value="{{ values.nutrition_goal_protein }}" inputmode="numeric"></label>
+      </div>
+      <button type="submit" class="settings-save-btn">Save</button>
+    </form>
+  </div>
+</section>
 
-<div class="card wide">
-  <h3>Backup</h3>
-  <p class="muted">Download everything in the app as a single JSON file.</p>
-  <a href="{{ url_for('export_data') }}"><button type="button">Download backup (JSON)</button></a>
-</div>
+<section class="setting">
+  <div><h2>Region</h2><p>Reminders go out at 8 in the morning in this timezone, unless a habit has its own time.</p></div>
+  <div>
+    <form method="post" action="{{ url_for('save_settings') }}" class="inline-form settings-form">
+      <div class="settings-fields">
+        <label>Timezone <input type="text" name="timezone" value="{{ values.timezone }}" placeholder="Africa/Addis_Ababa"></label>
+        <label>Currency <input type="text" name="currency" value="{{ values.currency }}" placeholder="ETB"></label>
+        <label>Week ends on <select name="week_end_day">{% for d in range(7) %}<option value="{{ d }}" {{ 'selected' if values.week_end_day | string == d | string }}>{{ d | weekday_name }}</option>{% endfor %}</select></label>
+        <label>Ethiopian calendar <select name="ethiopian_calendar"><option value="1" {{ 'selected' if values.ethiopian_calendar == '1' }}>Show beside dates</option><option value="0" {{ 'selected' if values.ethiopian_calendar == '0' }}>Hide</option></select></label>
+      </div>
+      <button type="submit" class="settings-save-btn">Save</button>
+    </form>
+    <p class="hint">Weekly habits are checked on the day your week ends, monthly ones on the last day of the month.</p>
+  </div>
+</section>
 
-<div class="card wide">
-  <h3>Nutrition Goals</h3>
-  <form method="post" action="{{ url_for('save_settings') }}" class="inline-form settings-form">
-    <div class="settings-fields">
-      <label>Daily calorie target <input type="number" name="nutrition_goal_calories" value="{{ values.nutrition_goal_calories }}" placeholder="optional"></label>
-      <label>Daily protein target (g) <input type="number" name="nutrition_goal_protein" value="{{ values.nutrition_goal_protein }}" placeholder="optional"></label>
-    </div>
-    <button type="submit" class="settings-save-btn">Save</button>
-  </form>
-</div>
+<section class="setting">
+  <div><h2>Backup</h2><p>One JSON file with your entries, notes and settings. Photos, documents and passwords aren't in it.</p></div>
+  <div><a class="btn secondary" href="{{ url_for('export_data') }}">{{ icon('download') }}Download backup</a></div>
+</section>
 
-<div class="card wide">
-  <h3>General</h3>
-  <p class="muted">Timezone and currency used across the app. Reminders — for to-dos, habits, recurring transactions, and vault expiry — go out at 8am local time by default; individual habits can override that with their own time on the Habits page.</p>
-  <form method="post" action="{{ url_for('save_settings') }}" class="inline-form settings-form">
-    <div class="settings-fields">
-      <label>Timezone <input type="text" name="timezone" value="{{ values.timezone }}" placeholder="Africa/Addis_Ababa"></label>
-      <label>Currency <input type="text" name="currency" value="{{ values.currency }}" placeholder="ETB"></label>
-      <label>Week ends on
-        <select name="week_end_day">
-          <option value="0" {{ 'selected' if values.week_end_day|string == '0' }}>Monday</option>
-          <option value="1" {{ 'selected' if values.week_end_day|string == '1' }}>Tuesday</option>
-          <option value="2" {{ 'selected' if values.week_end_day|string == '2' }}>Wednesday</option>
-          <option value="3" {{ 'selected' if values.week_end_day|string == '3' }}>Thursday</option>
-          <option value="4" {{ 'selected' if values.week_end_day|string == '4' }}>Friday</option>
-          <option value="5" {{ 'selected' if values.week_end_day|string == '5' }}>Saturday</option>
-          <option value="6" {{ 'selected' if values.week_end_day|string == '6' }}>Sunday</option>
-        </select>
-      </label>
-    </div>
-    <button type="submit" class="settings-save-btn">Save</button>
-  </form>
-  <p class="muted">
-    Weekly habits are checked for completion on the day the week "ends." Monthly habits are checked on the last day of the month.
-  </p>
-</div>
+<section class="setting">
+  <div><h2>On your phone</h2><p>Add LifeHub to your home screen and it opens like an app.</p></div>
+  <div><p class="hint">In Chrome, open the browser menu and choose "Add to Home screen". In Safari, press Share first.</p></div>
+</section>
 {% endblock %}
-
-{% block scripts %}
-<style>
-.settings-fields input[readonly] {
-  color: color-mix(in srgb, var(--ink) 68%, var(--muted));
-  border-color: var(--border-soft);
-  cursor: default;
-}
-.settings-fields select.settings-locked-field {
-  color: color-mix(in srgb, var(--ink) 68%, var(--muted));
-  border-color: var(--border-soft);
-  cursor: default;
-  pointer-events: none;
-}
-</style>
-<script nonce="{{ csp_nonce() }}">
-// Each settings form starts locked (read-only fields + "Edit" button) if it
-// already has saved values, so a page full of already-configured settings
-// doesn't sit there looking unsaved with a row of "Save" buttons. Clicking
-// Edit unlocks that form's fields and swaps the button back to "Save";
-// submitting reloads the page, which re-locks it against the fresh values.
-document.querySelectorAll('.settings-form').forEach((form) => {
-  const fieldWrap = form.querySelector('.settings-fields');
-  const btn = form.querySelector('.settings-save-btn');
-  if (!fieldWrap || !btn) return;
-
-  const fields = fieldWrap.querySelectorAll('input, select');
-  const hasSavedValue = Array.from(fields).some(
-    (el) => el.value != null && String(el.value).trim() !== ''
-  );
-
-  function lock() {
-    fields.forEach((el) => {
-      if (el.tagName === 'SELECT') {
-        el.classList.add('settings-locked-field');
-        el.setAttribute('tabindex', '-1');
-      } else {
-        el.setAttribute('readonly', 'readonly');
-      }
-    });
-    btn.textContent = 'Edit';
-    btn.classList.add('secondary');
-    btn.type = 'button';
-  }
-
-  function unlock() {
-    fields.forEach((el) => {
-      el.classList.remove('settings-locked-field');
-      el.removeAttribute('readonly');
-      el.removeAttribute('tabindex');
-    });
-    btn.textContent = 'Save';
-    btn.classList.remove('secondary');
-    btn.type = 'submit';
-    if (fields[0]) fields[0].focus();
-  }
-
-  btn.addEventListener('click', (e) => {
-    if (btn.type === 'button') {
-      e.preventDefault();
-      unlock();
-    }
-    // type === 'submit' → let the click submit the form normally
-  });
-
-  if (hasSavedValue) lock();
-});
-</script>
-{% endblock %}
+{% block scripts %}{% include "_settings_lock.html" %}{% endblock %}
