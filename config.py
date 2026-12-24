@@ -131,6 +131,14 @@ NUDGE_HOUR = int(os.environ.get("NUDGE_HOUR", "8"))   # 24h, local TZ — daily 
 REMINDER_HOUR = int(os.environ.get("REMINDER_HOUR", "8"))  # when due reminders get sent
 WEEK_END_DAY = int(os.environ.get("WEEK_END_DAY", "6"))  # 0=Mon ... 6=Sun (ISO weekday-1)
 
+# ── Scheduled-job endpoint (/api/cron/tick) ──────────────────────────────
+# Shared secret for the HTTP endpoint that runs the reminder tick on hosts
+# with no background scheduler (Vercel). Vercel Cron sends it automatically
+# as "Authorization: Bearer <CRON_SECRET>" when this env var is set; an
+# external pinger (e.g. cron-job.org) can send the same header. Unset =
+# endpoint disabled.
+CRON_SECRET = os.environ.get("CRON_SECRET", "").strip()
+
 # ── Optional lightweight access gate ────────────────────────────────────
 # If set, visitors need ?key=<this value> once; after that a cookie remembers
 # them. Leave blank for zero-friction access (fine for local/private use only).
