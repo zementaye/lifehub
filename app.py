@@ -29,7 +29,7 @@ from werkzeug.security import generate_password_hash
 import ai
 import botanical
 import capture
-import common_exercises
+import exercises as exercise_library
 import config
 import crypto
 import db
@@ -478,10 +478,9 @@ def inject_csp_nonce():
 @app.context_processor
 def inject_today():
     """The person's own date for the scripts (the browser's clock may be in
-    another timezone), and the drawing for the sign-in and landing pages."""
+    another timezone)."""
     today = scheduler.today_local(g.user_id) if g.get("user_id") else date.today()
-    return {"app_today": today.isoformat(),
-            "public_plate": lambda done=True: botanical.plate([{"key": None, "done": done}] * 9)}
+    return {"app_today": today.isoformat()}
 
 
 @app.context_processor
@@ -529,7 +528,7 @@ def register():
     # email — they're already getting the verification email below, and
     # a second "new device" email for the browser they just registered
     # from would just be redundant noise.
-    resp = make_response(redirect(next_path or url_for("dashboard")))
+    resp = make_response(redirect(next_path or url_for("personalise")))
     return _remember_device(resp, user_id)
 
 
@@ -1068,7 +1067,7 @@ def security_headers(resp):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["X-Frame-Options"] = "DENY"  # legacy fallback for browsers that ignore frame-ancestors
     resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    resp.headers["Permissions-Policy"] = "geolocation=(), microphone=(self), camera=()"
+    resp.headers["Permissions-Policy"] = "geolocation=(), microphone=(self), camera=(self)"
     resp.headers["Content-Security-Policy"] = _build_csp(g.get("csp_nonce", ""))
     # Authenticated HTML pages must never be served from the browser's
     # back/forward cache or disk cache. Without this, hitting Back after
@@ -1233,12 +1232,19 @@ def dashboard():
         habit_status=habit_status, open_workout=open_workout, money=money,
         currency=db.get_setting(user_id, "currency", "ETB") or "ETB",
         goal_calories=_goal_calories(user_id),
+        usual=capture.usual(user_id, _meal_now(user_id)), hour=datetime.now(scheduler.get_tz(user_id)).hour,
         totals=totals, next_up=_next_up_summary(user_id, skip_due_today=True), today=today_d,
         ethiopian=insights.ethiopian_date(today_d) if insights.show_ethiopian(user_id) else None,
         plate=botanical.plate(flowers), flower_total=len(flowers),
         flower_done=sum(1 for f in flowers if f["done"]),
         flower_extra_done=sum(1 for f in flowers[botanical.MAX:] if f["done"]),
     )
+
+
+def _meal_now(user_id):
+    """The meal someone is most likely logging at this hour."""
+    h = datetime.now(scheduler.get_tz(user_id)).hour
+    return "breakfast" if 4 <= h < 11 else "lunch" if h < 16 and h >= 11 else "dinner" if 18 <= h < 23 else "snack"
 
 
 def _goal_calories(user_id):
@@ -1299,6 +1305,124 @@ def _capture_url(kind, e):
     if kind in ("expense", "income"):
         return url_for("budget", month=e["date"][:7])
     return url_for({"todo": "reminders", "reminder": "reminders", "note": "notes", "habit": "habits", "weight": "health"}[kind])
+
+
+@app.route("/log", methods=["POST"])
+@login_required
+def quick_log():
+    """The Add sheet: one expense, income or food with its details already
+    chosen, or an earlier entry once more. Always JSON, always undoable."""
+    data = request.get_json(silent=True) or {}
+    today = scheduler.today_local(g.user_id).isoformat()
+    kind, entry = data.get("kind"), None
+    if data.get("again"):
+        entry = capture.again(kind, _int(data["again"]), g.user_id, data.get("meal"))
+    elif kind in ("expense", "income"):
+        amount = _clamped(_float(data.get("amount")), 0, 1_000_000_000)
+        if not amount:
+            return jsonify(ok=False, error="Add an amount, like 350"), 400
+        category = _int(data.get("category_id"))
+        if category:
+            with db.get_conn() as conn:
+                if not conn.execute("SELECT 1 FROM budget_categories WHERE id = ? AND user_id = ?", (category, g.user_id)).fetchone():
+                    category = None
+        entry = {"kind": kind, "amount": round(amount, 2), "title": str(data.get("title") or "").strip()[:200], "date": today,
+                 "category_id": category if kind == "expense" else None, "currency": db.get_setting(g.user_id, "currency", "ETB") or "ETB"}
+    elif kind == "food":
+        f = data.get("food") if isinstance(data.get("food"), dict) else {}
+        name, grams = str(f.get("name") or "").strip()[:200], _clamped(_float(data.get("grams")), 1, 10000)
+        meal = data.get("meal") if data.get("meal") in MEAL_LABELS else "snack"
+        if not name or not grams:
+            return jsonify(ok=False, error="Choose a food and how much"), 400
+        food = {"name": name, "calories": _clamped(_float(f.get("calories")), 0, 2000) or 0}
+        food.update({k: _clamped(_float(f.get(k)), 0, 100) or 0 for k in ("protein_g", "carbs_g", "fat_g", "fiber_g")})
+        entry = {"kind": "food", "title": name, "grams": grams, "meal": meal, "food": food, "date": today, "calories": round(food["calories"] * grams / 100)}
+    if not entry:
+        return jsonify(ok=False, error="That entry isn't there any more"), 404
+    undo_kind, row_id = capture.commit(entry, g.user_id)
+    return jsonify(ok=True, message=_capture_message(entry), kind=undo_kind, id=row_id, url=_capture_url(undo_kind, entry))
+
+
+def _float(v):
+    try:
+        v = float(v)
+        return v if v == v and abs(v) != float("inf") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _int(v):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+@app.route("/log/options")
+@login_required
+def quick_log_options():
+    """What the Add sheet offers: usual entries for this time, categories."""
+    meal = request.args.get("meal")
+    with db.get_conn() as conn:
+        cats = conn.execute(
+            "SELECT c.id, c.name FROM budget_categories c LEFT JOIN transactions t ON t.category_id = c.id AND t.user_id = c.user_id "
+            "WHERE c.user_id = ? GROUP BY c.id ORDER BY COUNT(t.id) DESC, c.name LIMIT 12", (g.user_id,)).fetchall()
+        w = conn.execute("SELECT weight_kg FROM weight_entries WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT 1", (g.user_id,)).fetchone()
+    return jsonify(usual=capture.usual(g.user_id, meal if meal in MEAL_LABELS else "snack"), categories=[dict(c) for c in cats],
+                   weight=w["weight_kg"] if w else None, currency=db.get_setting(g.user_id, "currency", "ETB") or "ETB")
+
+
+# ── Personal set-up ──────────────────────────────────────────────────────
+
+# Everything the menu can hide. Hiding a tool never touches what's in it.
+TOOLS = [
+    ("Plan", [("calendar_view", "calendar-days", "Calendar"), ("reminders", "circle-check", "To do"), ("habits", "repeat", "Habits"), ("bucket_list", "mountain", "Bucket list")]),
+    ("Money and body", [("budget", "wallet", "Budget"), ("health", "heart-pulse", "Health"), ("workouts_page", "dumbbell", "Workouts"), ("nutrition", "utensils", "Nutrition")]),
+    ("Keep", [("notes", "notebook-pen", "Notes"), ("vault", "id-card", "ID vault"), ("passwords", "key-round", "Passwords")]),
+]
+TODAY_CARDS = [("money", "Money this month", "budget"), ("next", "Coming up", "calendar_view"), ("food", "Food today", "nutrition"), ("body", "Body", "health")]
+STARTERS = ["Morning walk", "Read 20 minutes", "Drink 2 litres of water", "Stretch", "Sleep before 11"]
+
+
+def _me():
+    """This person's name, hidden tools and card order, read once a request."""
+    if "me" not in g:
+        saved = {}
+        if g.get("user_id"):
+            with db.get_conn() as conn:
+                saved = {r["key"]: r["value"] or "" for r in conn.execute(
+                    "SELECT key, value FROM settings WHERE user_id = ? AND key IN ('display_name', 'tools_off', 'today_cards')", (g.user_id,)).fetchall()}
+        known = [k for k, _, _ in TODAY_CARDS]
+        order = [k for k in saved.get("today_cards", "").split(",") if k in known]
+        g.me = {"name": saved.get("display_name", ""), "off": {t for t in saved.get("tools_off", "").split(",") if t},
+                "cards": order + [k for k in known if k not in order]}
+    return g.me
+
+
+@app.context_processor
+def inject_me():
+    return {"me": _me(), "all_tools": TOOLS}
+
+
+@app.route("/personalise", methods=["GET", "POST"])
+@login_required
+def personalise():
+    every = [e for _, tools in TOOLS for e, _, _ in tools]
+    if request.method == "POST":
+        db.set_setting(g.user_id, "display_name", re.sub(r"\s+", " ", request.form.get("name", "")).strip()[:40])
+        chosen = set(request.form.getlist("tools"))
+        db.set_setting(g.user_id, "tools_off", ",".join(e for e in every if e not in chosen))
+        known = [k for k, _, _ in TODAY_CARDS]
+        db.set_setting(g.user_id, "today_cards", ",".join(k for k in request.form.getlist("cards") if k in known))
+        with db.get_conn() as conn:
+            for title in request.form.getlist("starters"):
+                if title in STARTERS and not conn.execute("SELECT 1 FROM habits WHERE user_id = ? AND title = ?", (g.user_id, title)).fetchone():
+                    conn.execute("INSERT INTO habits (user_id, title, frequency, active, created_at) VALUES (?,?,'daily',1,?)", (g.user_id, title, db.now()))
+        flash("Saved. This is how LifeHub looks for you from now on.")
+        return redirect(url_for("dashboard"))
+    with db.get_conn() as conn:
+        new_here = not conn.execute("SELECT 1 FROM habits WHERE user_id = ? LIMIT 1", (g.user_id,)).fetchone()
+    return render_template("personalise.html", cards=TODAY_CARDS, starters=STARTERS if new_here else [])
 
 
 @app.route("/capture/undo", methods=["POST"])
@@ -1486,6 +1610,52 @@ def delete_session(session_id):
     return redirect(url_for("health"))
 
 
+def _last_time(session_id, items):
+    """For each exercise in this workout, the sets from the workout before."""
+    out = {}
+    with db.get_conn() as conn:
+        for item in items:
+            prev = conn.execute(
+                "SELECT e.id, s.date FROM workout_exercises e JOIN sessions s ON s.id = e.session_id "
+                "WHERE e.user_id = ? AND s.user_id = ? AND lower(e.name) = lower(?) AND e.session_id != ? AND e.session_id < ? "
+                "AND EXISTS (SELECT 1 FROM workout_sets w WHERE w.exercise_id = e.id) ORDER BY s.date DESC, e.id DESC LIMIT 1",
+                (g.user_id, g.user_id, item["exercise"]["name"], session_id, session_id),
+            ).fetchone()
+            if prev:
+                sets = conn.execute("SELECT weight_kg, reps FROM workout_sets WHERE exercise_id = ? AND user_id = ? ORDER BY id",
+                                    (prev["id"], g.user_id)).fetchall()
+                out[item["exercise"]["id"]] = {"date": prev["date"], "sets": sets}
+    return out
+
+
+@app.route("/workouts/exercises")
+@login_required
+def exercise_list():
+    """The whole library for the picker, with this person's usual ones."""
+    with db.get_conn() as conn:
+        mine = [r["name"] for r in conn.execute(
+            "SELECT name, COUNT(*) AS n FROM workout_exercises WHERE user_id = ? GROUP BY lower(name) ORDER BY n DESC, MAX(id) DESC LIMIT 30",
+            (g.user_id,)).fetchall()]
+    return jsonify(all=exercise_library.picker(), mine=mine)
+
+
+@app.route("/workouts/<int:session_id>/repeat", methods=["POST"])
+@login_required
+def repeat_workout(session_id):
+    """Starts today's workout with the exercises of an earlier one."""
+    with db.get_conn() as conn:
+        old = conn.execute("SELECT name FROM workout_exercises WHERE session_id = ? AND user_id = ? ORDER BY id", (session_id, g.user_id)).fetchall()
+        if not old:
+            flash("That workout has no exercises to repeat.")
+            return redirect(url_for("workouts_page"))
+        new_id = conn.execute(
+            "INSERT INTO sessions (user_id, date, type, duration_minutes, notes, created_at) VALUES (?, ?, 'Gym', NULL, '', ?)",
+            (g.user_id, scheduler.today_local(g.user_id).isoformat(), db.now())).lastrowid
+        for r in old:
+            conn.execute("INSERT INTO workout_exercises (session_id, user_id, name, created_at) VALUES (?,?,?,?)", (new_id, g.user_id, r["name"], db.now()))
+    return redirect(url_for("workout_session", session_id=new_id))
+
+
 @app.route("/health/session/<int:session_id>")
 @login_required
 def workout_session(session_id):
@@ -1499,7 +1669,7 @@ def workout_session(session_id):
         exercises = db.get_workout_exercises(conn, session_id, g.user_id)
     return render_template(
         "workout_session.html", session=session_row, exercises=exercises,
-        common_exercises=common_exercises.COMMON_EXERCISES,
+        library=exercise_library, last_time=_last_time(session_id, exercises), muscles=exercise_library.MUSCLES,
     )
 
 
@@ -1852,15 +2022,60 @@ def nutrition_meal(meal):
             totals[k] += f[k] * f["servings"]
 
     return render_template("nutrition_meal.html", meal=meal, meal_label=MEAL_LABELS[meal],
-                            entries=entries, custom_foods=custom_foods, totals=totals, view_date=d)
+                            entries=entries, custom_foods=custom_foods, totals=totals, view_date=d,
+                            usual=capture.usual(user_id, meal)["food"], is_today=d == scheduler.today_local(user_id).isoformat())
 
 
 @app.route("/nutrition/search")
 @login_required
 def nutrition_search():
     q = request.args.get("q", "")
-    results = nutrition_api.search_foods(q)
-    return {"results": results}
+    if request.args.get("packaged"):
+        try:
+            return {"results": nutrition_api.search_products(q)}
+        except nutrition_api.FoodServiceDown:
+            return {"results": [], "error": "Open Food Facts isn't answering right now. Try again in a minute, or add the food yourself."}, 502
+    return {"results": _own_foods(q) + nutrition_api.search_foods(q)}
+
+
+def _own_foods(q):
+    if len(q.strip()) < 2:
+        return []
+    with db.get_conn() as conn:
+        rows = conn.execute("SELECT * FROM custom_foods WHERE user_id = ? AND name LIKE ? ESCAPE '!' ORDER BY name LIMIT 5",
+                            (g.user_id, "%" + re.sub(r"([!%_])", r"!\1", q.strip()) + "%")).fetchall()
+    return [{"name": r["name"], "brand": "", "generic": True, "source": "own", "portions": [],
+             **{k: r[k] for k in ("calories", "protein_g", "carbs_g", "fat_g", "fiber_g")}} for r in rows]
+
+
+@app.route("/nutrition/barcode/<code>")
+@login_required
+@limiter.limit("30 per minute")
+def nutrition_barcode(code):
+    try:
+        food = nutrition_api.lookup_barcode(code)
+    except nutrition_api.FoodServiceDown:
+        return {"food": None, "error": "Open Food Facts isn't answering right now. Try again in a minute."}, 502
+    return {"food": food} if food else ({"food": None, "error": "That barcode isn't in Open Food Facts, or has no calories listed."}, 404)
+
+
+@app.route("/nutrition/copy", methods=["POST"])
+@login_required
+def copy_meal():
+    """Logs everything from this meal's last day again, on the given day."""
+    meal = request.form.get("meal", "")
+    d = request.form.get("date") or scheduler.today_local(g.user_id).isoformat()
+    if meal not in MEAL_LABELS:
+        return redirect(url_for("nutrition"))
+    with db.get_conn() as conn:
+        last = conn.execute("SELECT MAX(date) AS d FROM food_log WHERE user_id = ? AND meal = ? AND date < ?", (g.user_id, meal, d)).fetchone()["d"]
+        rows = conn.execute("SELECT * FROM food_log WHERE user_id = ? AND meal = ? AND date = ? ORDER BY id", (g.user_id, meal, last)).fetchall() if last else []
+        for r in rows:
+            conn.execute("INSERT INTO food_log (user_id, date, source, custom_food_id, name, meal, servings, calories, protein_g, carbs_g, fat_g, fiber_g, created_at) "
+                         "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (g.user_id, d, r["source"], r["custom_food_id"], r["name"], meal, r["servings"],
+                                                              r["calories"], r["protein_g"], r["carbs_g"], r["fat_g"], r["fiber_g"], db.now()))
+    flash(f"Added {len(rows)} food{'' if len(rows) == 1 else 's'} from {_nice_date(last)}." if rows else "Nothing earlier to copy.")
+    return redirect(url_for("nutrition_meal", meal=meal, date=d))
 
 
 @app.route("/nutrition/log", methods=["POST"])

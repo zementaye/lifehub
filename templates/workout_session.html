@@ -10,9 +10,10 @@
 
 <div class="cols">
   <div class="stack">
-    {% for item in exercises %}{% set ex = item.exercise %}{% set last = item.sets[-1] if item.sets else none %}
+    {% for item in exercises %}{% set ex = item.exercise %}{% set before = last_time.get(ex.id) %}{% set last = item.sets[-1] if item.sets else (before.sets[0] if before else none) %}{% set how = library.info(ex.name) %}
       <section class="card exercise-card">
         <div class="card-head"><h2>{{ ex.name }}</h2><span style="display:flex;align-items:center;gap:4px">{% if item.sets %}<span class="muted">{{ item.sets | length }} set{{ '' if item.sets | length == 1 else 's' }}</span>{% endif %}{{ delete_btn(url_for('delete_workout_exercise', exercise_id=ex.id), 'Delete ' ~ ex.name ~ ' and all its sets?', 'Delete exercise') }}</span></div>
+        {% if how or before %}<p class="muted">{% if how %}{{ how.muscle | capitalize }}{% if how.equipment %}, {{ how.equipment }}{% endif %}{% endif %}{% if before %}{{ '. ' if how }}Last time, {{ before.date | nicedate }}: {% for s in before.sets %}{{ '%g' | format(s.weight_kg) }} kg × {{ s.reps }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</p>{% endif %}
         {% if item.sets %}
           <div class="table-scroll"><table class="table">
             <thead><tr><th>Set</th><th>Weight</th><th>Reps</th><th></th><th><span class="sr-only">Actions</span></th></tr></thead>
@@ -27,16 +28,17 @@
           <label class="checkbox-label"><input type="checkbox" name="is_drop_set" value="1">Drop set</label>
           <button type="submit">Add set</button>
         </form>
+        {% if how and how.steps %}<details class="disclosure"><summary>{{ icon('chevron-down', 's') }}How to do it</summary><ol class="how">{% for st in how.steps %}<li>{{ st }}</li>{% endfor %}</ol>{% if how.also %}<p class="hint">Also works {{ how.also | join(', ') }}.</p>{% endif %}</details>{% endif %}
       </section>
     {% endfor %}
     <section class="card add-exercise-card">
-      <form method="post" action="{{ url_for('add_workout_exercise', session_id=session.id) }}" class="inline-form">
-        <label class="autocomplete-wrap grow">{{ 'Next exercise' if exercises else 'First exercise' }}
-          <input type="text" name="name" id="exercise-name-input" placeholder="Bench Press" required {{ 'autofocus' if not exercises }} autocomplete="off">
-          <div class="autocomplete-list" id="exercise-suggestions" hidden></div>
-        </label>
-        <button type="submit" class="{{ 'secondary' if exercises }}">Add exercise</button>
+      <h2>{{ 'Next exercise' if exercises else 'First exercise' }}</h2>
+      <div class="chips scroll" role="group" aria-label="Muscle">{% for m in muscles %}<button type="button" data-muscle="{{ m }}" aria-pressed="false">{{ m | capitalize }}</button>{% endfor %}</div>
+      <form method="post" action="{{ url_for('add_workout_exercise', session_id=session.id) }}" class="input-with-btn">
+        <input type="text" name="name" id="exercise-name-input" aria-label="Exercise" placeholder="Search 897 exercises, or type your own" required autocomplete="off" maxlength="120">
+        <button type="submit" class="secondary">Add</button>
       </form>
+      <div class="exercise-list" id="exercise-suggestions" hidden></div>
     </section>
   </div>
   <section class="card">
@@ -49,76 +51,6 @@
     </form>
   </section>
 </div>
+<div class="rest" id="rest" role="timer" hidden><span>Rest</span><b>1:30</b><button type="button" data-more>+30 s</button><button type="button" data-skip>Skip</button><i></i></div>
 {% endblock %}
 
-{% block scripts %}
-<script type="application/json" id="common-exercises-data">{{ common_exercises | tojson }}</script>
-<script nonce="{{ csp_nonce() }}">
-(function () {
-  const input = document.getElementById('exercise-name-input');
-  const list = document.getElementById('exercise-suggestions');
-  if (!input || !list) return;
-
-  const allExercises = JSON.parse(document.getElementById('common-exercises-data').textContent);
-  let activeIndex = -1;
-
-  function render(matches) {
-    list.innerHTML = '';
-    matches.forEach((name, i) => {
-      const item = document.createElement('div');
-      item.className = 'autocomplete-item';
-      item.textContent = name;
-      item.addEventListener('mousedown', (e) => {
-        // mousedown (not click) so this fires before the input's blur hides the list
-        e.preventDefault();
-        select(name);
-      });
-      list.appendChild(item);
-    });
-    activeIndex = -1;
-    list.hidden = matches.length === 0;
-  }
-
-  function select(name) {
-    input.value = name;
-    list.hidden = true;
-    input.focus();
-  }
-
-  function highlight(index) {
-    Array.from(list.children).forEach((el, i) => el.classList.toggle('active', i === index));
-    if (list.children[index]) list.children[index].scrollIntoView({ block: 'nearest' });
-  }
-
-  input.addEventListener('input', () => {
-    const q = input.value.trim().toLowerCase();
-    if (!q) { list.hidden = true; return; }
-    const matches = allExercises.filter((name) => name.toLowerCase().includes(q)).slice(0, 8);
-    render(matches);
-  });
-
-  input.addEventListener('keydown', (e) => {
-    if (list.hidden || !list.children.length) return;
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      activeIndex = Math.min(activeIndex + 1, list.children.length - 1);
-      highlight(activeIndex);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      activeIndex = Math.max(activeIndex - 1, 0);
-      highlight(activeIndex);
-    } else if (e.key === 'Enter' && activeIndex >= 0) {
-      e.preventDefault();
-      select(list.children[activeIndex].textContent);
-    } else if (e.key === 'Escape') {
-      list.hidden = true;
-    }
-  });
-
-  input.addEventListener('blur', () => { list.hidden = true; });
-  input.addEventListener('focus', () => {
-    if (input.value.trim()) input.dispatchEvent(new Event('input'));
-  });
-})();
-</script>
-{% endblock %}

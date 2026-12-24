@@ -13,14 +13,14 @@
   </div>
 </div>
 
-<section class="card" aria-labelledby="rv-h">
+<section class="card tone-deep" aria-labelledby="rv-h">
   <div class="card-head"><h2 id="rv-h">{% if week.habit_rate is none %}Habits{% elif week.habit_rate == 100 %}Every habit, every day{% else %}{{ week.habit_done }} of {{ week.habit_possible }} daily habits done{% endif %}</h2><a href="{{ url_for('habits') }}">Habits</a></div>
   {% if week.habit_rate is none %}
     <p class="muted">No daily habits this week. Add one and each day here opens a flower as you do them.</p>
   {% else %}
     <div class="week-days">
       {% for d in week.days %}
-        <div class="week-day {{ 'today' if d.today }}">
+        <div class="week-day {{ 'today' if d.today }}" style="--i:{{ loop.index0 }}">
           {% set b = d.bloom %}{% set bloom_label = d.name ~ ": " ~ d.done ~ " of " ~ d.total %}{% include "_bloom.html" %}
           <strong>{% if d.future %}&nbsp;{% else %}{{ d.done }} of {{ d.total }}{% endif %}</strong><span>{{ d.name }}</span>
         </div>
@@ -33,7 +33,7 @@
 </section>
 
 <div class="pair">
-  <section class="card" aria-labelledby="rv-m">
+  <section class="card tone-sun" aria-labelledby="rv-m">
     <div class="card-head"><h2 id="rv-m">Spent</h2><a href="{{ url_for('budget', month=week.start.strftime('%Y-%m')) }}">Budget</a></div>
     <p class="figure">{{ week.spent | money }} <small>{{ currency }}</small></p>
     {% set diff = week.spent - week.prev_spent %}
@@ -42,7 +42,7 @@
       <div class="budget-bar-row"><div class="budget-bar-label"><span>{{ t.name }}</span><span>{{ t.total | money }}</span></div><div class="budget-bar-track"><div class="budget-bar-fill" data-target-pct="{{ t.total / week.spent * 100 if week.spent else 0 }}"></div></div></div>
     {% endfor %}
   </section>
-  <section class="card" aria-labelledby="rv-b">
+  <section class="card tone-sky" aria-labelledby="rv-b">
     <div class="card-head"><h2 id="rv-b">Body</h2><a href="{{ url_for('health') }}">Health</a></div>
     <ul class="plain-list num">
       <li><span>Weight</span><span>{% if week.weight %}{{ week.weight }} kg{% if week.weight_change %} <span class="muted">({{ '%+.1f' | format(week.weight_change) | replace('-', '−') }})</span>{% endif %}{% else %}<span class="muted">Not logged</span>{% endif %}</span></li>

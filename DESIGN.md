@@ -1,18 +1,30 @@
 # LifeHub design notes
 
 ## The idea
-One look tells you your day. Character: composed, botanical, exact. Its world is
-the field notebook: a drawn plant on plain paper, and quiet type around it.
+One look tells you your day. The app is a hillside of adey abeba after the rains:
+deep green, saffron, open sky.
 
-The adey abeba on Today is the only richly coloured thing in the app. Each habit
-or due task is a bud, and it opens when that thing is done. It is a drawing, not
-a cartoon: ribbed and notched petals, a disc of florets, thin stems, toothed
-leaves, muted greens. No faces, no sun, no hills, no bounce.
+**The meadow** (`static/meadow.js`) is a real-time 3D field in plain WebGL2, no
+library. On Today every habit and due task is a bud that opens when it's done,
+under the light of the current hour. On the landing page scrolling moves a whole
+day, dawn to night. It pauses off screen, lowers its own resolution on slow
+machines, holds still for reduced motion, and falls back to the drawing in
+`botanical.py` without WebGL2.
 
-Everything else stays neutral. Buttons are ink on light and off-white on dark.
-Weights are 400 and 500. Corners are 10px on cards and 6px on controls. Data
-colours are toned down and mean the same thing everywhere: money ochre, body
-slate blue, done green, late red, saved things violet.
+**Colour** comes in panels. `.tone-sun` is the one number that matters most on a
+page, `.tone-deep` is what's coming or how the week went, `.tone-sky` is the body,
+`.tone-leaf` is food. A tone resets the tokens, so anything inside just works.
+Lists and forms stay on plain surfaces. A palette is a pair, `--deep` and `--sun`.
+
+**Type** is one family, Mona Sans. Titles and big figures use its condensed width
+at 600; everything else is normal width.
+
+**Motion** answers something: a page opening, a number arriving, a bar filling, a
+tick. Nothing loops except the wind.
+
+**Logging** is the app's main job. The Add sheet (`_log_sheet.html`, `log.js`)
+opens on the last kind used, offers what the person usually logs, and everything
+saved there can be undone.
 
 ## The 15 rules and where they live
 | Rule | In LifeHub |
@@ -26,7 +38,7 @@ slate blue, done green, late red, saved things violet.
 | Doherty threshold | Ticks paint at once and save after; previews in about 150 ms; self-hosted font |
 | Von Restorff | One accented button per view; today and overdue items stand out |
 | Serial position | Today is first and Menu last on the tab bar |
-| Peak-end | Every flower open; the week's closing question |
+| Peak-end | The whole field in flower; the week's closing question |
 | Goal gradient | "4 of 6 done", buds left to open, savings bars with a weekly amount |
 | Zeigarnik | "Workout in progress, continue"; overdue to-dos stay in Today |
 | Tesler's law | Quick capture works out type, date, amount and category for you |
@@ -45,6 +57,9 @@ slate blue, done green, late red, saved things violet.
 
 ## Files
 - `capture.py`: plain-sentence parser. No AI call. `parse` never writes.
-- `botanical.py`: draws the flower as SVG paths from a fixed seed.
+- `nutrition_api.py`, `exercises.py`: food and exercise search over `reference/`.
+- `static/meadow.js`, `scenes.js`, `landing.js`: the 3D field and where it goes.
+- `static/log.js`: Add sheet, food picker, workout helpers.
+- `botanical.py`: the flat flower for the week review and as a fallback.
 - `insights.py`: read-only calculations (money left, week review, habit
   history, Ethiopian dates, search).

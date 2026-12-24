@@ -1,5 +1,5 @@
-"""Draws the adey abeba (Bidens macroptera) used on the Today page, the week
-review and the sign-in and landing pages: thin branching stems, narrow
+"""Draws the adey abeba (Bidens macroptera) used in the week review, and on
+Today when the browser can't run the 3D meadow (static/meadow.js): thin branching stems, narrow
 toothed leaves, eight ribbed petals round a disc of florets. All of it is
 plain SVG path data built from a fixed seed, so the same day always looks the
 same. templates/_plate.html puts the pieces on the page."""

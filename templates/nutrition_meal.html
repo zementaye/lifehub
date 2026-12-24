@@ -11,17 +11,16 @@
   <div class="stack">
     <section class="card">
       <h2>Add food</h2>
-      <label class="sr-only" for="food-search">Search foods</label>
-      <input type="text" id="food-search" placeholder="Search, like banana or chicken breast" autocomplete="off">
-      <div id="search-results" class="search-results" aria-live="polite"></div>
-      <form method="post" action="{{ url_for('log_food') }}" id="log-form" class="inline-form" style="display:none;">
+      {% if usual or not entries %}
+        <div class="usual-foods">
+          {% if is_today %}{% for u in usual %}<button type="button" class="usual-food" data-again="{{ u.id }}" data-kind="food" data-meal="{{ meal }}" aria-label="Log again: {{ u.name }}"><span class="sr-name">{{ u.name }}</span><span class="sr-macro">{{ u.grams }} g</span><b class="sr-kcal">{{ u.kcal | money }} kcal</b></button>{% endfor %}{% endif %}
+        </div>
+        <form method="post" action="{{ url_for('copy_meal') }}"><input type="hidden" name="meal" value="{{ meal }}"><input type="hidden" name="date" value="{{ view_date }}"><button type="submit" class="secondary small">{{ icon('copy', 's') }}Same as last {{ meal_label | lower }}</button></form>
+      {% endif %}
+      {% with pick_id = 'page' %}{% include "_food_picker.html" %}{% endwith %}
+      <form method="post" action="{{ url_for('log_food') }}" id="log-form" data-label="Add to {{ meal_label | lower }}" hidden>
         <input type="hidden" name="date" value="{{ view_date }}"><input type="hidden" name="source" value="usda"><input type="hidden" name="meal" value="{{ meal }}">
-        <input type="hidden" name="name" id="log-name"><input type="hidden" name="calories" id="log-calories"><input type="hidden" name="protein_g" id="log-protein"><input type="hidden" name="carbs_g" id="log-carbs"><input type="hidden" name="fat_g" id="log-fat"><input type="hidden" name="fiber_g" id="log-fiber">
-        <div class="wide-field"><strong id="log-preview"></strong></div>
-        <label>Grams eaten
-          <span class="stepper"><button type="button" class="secondary" data-step="grams:-25" aria-label="25 grams less">−</button><input type="number" step="1" name="grams" value="100" min="1" max="10000" id="log-grams" inputmode="numeric" required><button type="button" class="secondary" data-step="grams:25" aria-label="25 grams more">+</button></span>
-        </label>
-        <button type="submit" id="log-submit">Add to {{ meal_label | lower }}</button>
+        {% for n in ['name', 'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'grams'] %}<input type="hidden" name="{{ n }}">{% endfor %}
       </form>
       {% if custom_foods %}
         <hr>
@@ -78,6 +77,7 @@
     </section>
   </div>
 </div>
+<p class="hint source">Foods from USDA FoodData Central. Ethiopian dishes are estimates from their usual ingredients. Packaged products from <a href="https://openfoodfacts.org" rel="noopener">Open Food Facts</a> (ODbL).</p>
 {% endblock %}
 {% block scripts %}
 <script nonce="{{ csp_nonce() }}">
@@ -89,16 +89,6 @@
     custom.elements.custom_food_id.value = opt.value;
     ['name', 'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g'].forEach((n) => { custom.elements[n].value = opt.dataset[n] || ''; });
   });
-  // The button says what it's about to add, and keeps up with the grams.
-  const form = document.getElementById('log-form');
-  const btn = document.getElementById('log-submit');
-  const label = btn.textContent;
-  function update() {
-    const kcal = Math.round(parseFloat(form.elements.calories.value || 0) * parseFloat(form.elements.grams.value || 0) / 100);
-    btn.textContent = kcal ? label + ', ' + kcal + ' kcal' : label;
-  }
-  form.addEventListener('lifehub:food', update);
-  form.elements.grams.addEventListener('input', update);
 })();
 </script>
 {% endblock %}

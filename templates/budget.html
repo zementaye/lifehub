@@ -51,7 +51,7 @@
 
 <div data-panel="overview" class="stack">
   <div class="cols">
-    <section class="card">
+    <section class="card tone-sun">
       {% if is_current_month %}<h2>You can spend</h2>{% include "_safe_to_spend.html" %}
       {% else %}<h2>{{ month_label }}</h2><p class="figure {{ 'net-negative' if net < 0 }}">{{ net | money | replace('-', '−') }} <small>{{ currency }} {{ 'short' if net < 0 else 'kept' }}</small></p>{% endif %}
       <hr>

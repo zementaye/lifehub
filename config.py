@@ -37,9 +37,11 @@ TURSO_AUTH_TOKEN = os.environ.get("TURSO_AUTH_TOKEN", "")
 TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN", "")
 TG_CHAT_ID = os.environ.get("TG_CHAT_ID", "")
 
-# ── Nutrition lookup (USDA FoodData Central) ────────────────────────────
-# Free key: https://api.data.gov/signup/  (DEMO_KEY works but is rate-limited)
-USDA_API_KEY = os.environ.get("USDA_API_KEY", "DEMO_KEY")
+# ── Food search ─────────────────────────────────────────────────────────
+# The food database is part of the app (nutrition_api.py) and needs no key.
+# Packaged products are looked up on Open Food Facts, which asks every app
+# to say how to reach whoever runs it.
+FOOD_API_CONTACT = os.environ.get("FOOD_API_CONTACT") or "zemexasma@gmail.com"
 
 # ── AI (Gemini) ──────────────────────────────────────────────────────────
 # Optional, same pattern as every other integration here (Telegram, Resend,

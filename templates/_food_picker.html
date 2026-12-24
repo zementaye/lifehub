@@ -1,0 +1,13 @@
+{# Food search with amounts. log.js runs every .food-pick on the page. #}
+<div class="food-pick" data-picker="{{ pick_id }}">
+  <div class="food-search">
+    {{ icon('search') }}<input type="text" id="{{ 'food-search' if pick_id == 'page' else 'sheet-food-search' }}" aria-label="Search foods" placeholder="Search a food" autocomplete="off" enterkeyhint="search" maxlength="80">
+    <button type="button" class="btn-icon" data-scan aria-label="Scan a barcode">{{ icon('scan-barcode') }}</button>
+  </div>
+  <form class="barcode" hidden>
+    <video playsinline muted hidden></video>
+    <label class="field">Barcode number<span class="input-with-btn"><input type="text" name="code" inputmode="numeric" maxlength="14" placeholder="The digits under the bars" autocomplete="off"><button type="submit" class="secondary">Look up</button></span></label>
+  </form>
+  <div class="search-results" aria-live="polite"></div>
+  <button type="button" class="secondary small packaged" hidden>{{ icon('package', 's') }}Search packaged products</button>
+</div>

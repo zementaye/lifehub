@@ -33,7 +33,7 @@
           <td>{% if s.duration_minutes %}{{ s.duration_minutes }} min{% elif s.date < today %}<span class="muted">Not set</span>{% else %}<span class="workout-chip in-progress">In progress</span>{% endif %}</td>
           <td>{{ item.exercise_count }}</td><td>{{ item.set_count }}</td>
           <td>{% if item.pr_count %}<span class="pr-badge">{{ icon('trophy', 's') }}{{ item.pr_count }}</span>{% endif %}</td>
-          <td>{{ delete_btn(url_for('delete_session', session_id=s.id), 'Delete the workout from ' ~ s.date ~ ' with all its sets?', 'Delete workout') }}</td>
+          <td class="row-actions">{% if item.exercise_count %}<form method="post" action="{{ url_for('repeat_workout', session_id=s.id) }}"><button class="btn-icon" title="Do this one again today" aria-label="Repeat the workout from {{ s.date }}">{{ icon('repeat') }}</button></form>{% endif %}{{ delete_btn(url_for('delete_session', session_id=s.id), 'Delete the workout from ' ~ s.date ~ ' with all its sets?', 'Delete workout') }}</td>
         </tr>
       {% endfor %}</tbody>
     </table></div>

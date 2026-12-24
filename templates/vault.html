@@ -37,7 +37,7 @@
 <div class="vault-blur-toggle" id="vaultBlurToggle" role="switch" tabindex="0" aria-checked="true" aria-label="Blur previews"><span class="mode-rocker on" id="vaultBlurRocker"></span><span class="mode-label" id="vaultBlurLabel">Blur previews</span></div>
 {% endif %}
 
-<div class="grid">
+<div class="doc-grid">
   {% for d in docs %}
     <section class="card doc-card" id="doc-{{ d.id }}">
       {% set is_pdf = d.filename.rsplit('.',1)[-1].lower() == 'pdf' %}
@@ -46,6 +46,8 @@
           <a href="{{ url_for('vault_file', filename=d.filename) }}" target="_blank" class="doc-thumb-link" aria-label="{{ d.label }}, show or open"><img src="{{ url_for('vault_file', filename=d.filename) }}" class="doc-thumb" alt="" loading="lazy"></a>
           <button type="button" class="doc-reveal-btn" title="Show or hide" aria-label="Show or hide {{ d.label }}">{{ icon('eye') }}</button>
         </div>
+      {% else %}
+        <a href="{{ url_for('vault_file', filename=d.filename) }}" target="_blank" class="doc-thumb-wrap doc-pdf" aria-label="Open {{ d.label }}"><span class="kind">PDF</span><span class="sheet" aria-hidden="true">{% for _ in range(9) %}<i></i>{% endfor %}</span></a>
       {% endif %}
       <div class="pw-header">
         <div class="pw-header-left"><h4>{{ d.label }}</h4>

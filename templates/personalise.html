@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Personalise | LifeHub{% endblock %}
+{% block meta_description %}Your name, your tools and the order of your cards.{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ 'Welcome. Make it yours' if starters else 'Make it yours' }}</h1><p>You can change any of this later in Settings.</p></div></div>
+<form method="post" class="mine">
+  <section class="card tone-sun">
+    <label class="mine-name"><span>What should we call you?</span><input type="text" name="name" value="{{ me.name }}" maxlength="40" autocomplete="given-name" placeholder="Your name"></label>
+  </section>
+  <section class="card">
+    <h2>What do you want to use?</h2>
+    <p class="muted">The rest leaves your menu and Today. Anything already saved stays safe and comes back when you turn it on.</p>
+    <div class="pick">{% for _, tools in all_tools %}{% for e, i, label in tools %}<label><input type="checkbox" name="tools" value="{{ e }}" {{ 'checked' if e not in me.off }}><span>{{ icon(i, 'l') }}{{ label }}</span></label>{% endfor %}{% endfor %}</div>
+  </section>
+  {% if starters %}
+  <section class="card tone-leaf">
+    <h2>Start with a habit or two</h2>
+    <div class="pick">{% for s in starters %}<label><input type="checkbox" name="starters" value="{{ s }}"><span>{{ icon('repeat', 'l') }}{{ s }}</span></label>{% endfor %}</div>
+  </section>
+  {% endif %}
+  <div class="cols">
+    <section class="card">
+      <h2>Cards on Today, top first</h2>
+      <ol class="order">{% for k in me.cards %}{% for key, label, _ in cards if key == k %}<li><input type="hidden" name="cards" value="{{ key }}"><span>{{ label }}</span><button type="button" class="btn-icon" data-move="up" aria-label="Move {{ label }} up">{{ icon('arrow-up') }}</button><button type="button" class="btn-icon" data-move="down" aria-label="Move {{ label }} down">{{ icon('arrow-down') }}</button></li>{% endfor %}{% endfor %}</ol>
+    </section>
+    <section class="card">
+      <h2>Colour</h2>
+      <p class="muted">Saved on this device as soon as you tap it.</p>
+      <div class="palette-picker" id="palettePicker" role="group" aria-label="Colour">{% for pid, pname in [('amber', 'Meadow'), ('ocean', 'Ocean'), ('sunset', 'Sunset'), ('forest', 'Forest'), ('grape', 'Grape'), ('mono', 'Mono')] %}<button type="button" class="palette-swatch" data-palette="{{ pid }}"><span class="palette-dots"></span>{{ pname }}</button>{% endfor %}</div>
+    </section>
+  </div>
+  <button type="submit" class="mine-save">{{ 'Open my day' if starters else 'Save' }}</button>
+</form>
+{% endblock %}

@@ -105,11 +105,23 @@
   }));
   $$('[data-select-all]').forEach((i) => i.addEventListener('click', () => i.select()));
 
-  const bar = $('.topbar');
-  if (bar) {
-    const onScroll = () => bar.classList.toggle('scrolled', window.scrollY > 4);
-    document.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
+  // ── Motion: big figures count up once, when the page opens ────────────
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    $$('.figure, .stat-value').forEach((f) => {
+      const node = f.firstChild;
+      if (!node || node.nodeType !== 3) return;
+      const m = /^(\s*)([\d,]+)(\.\d+)?(\s*)$/.exec(node.nodeValue);
+      if (!m) return;
+      const end = parseFloat((m[2] + (m[3] || '')).replace(/,/g, '')), places = m[3] ? m[3].length - 1 : 0, full = node.nodeValue;
+      if (end < 10) return;
+      const t0 = performance.now(), from = end * .7;
+      f.style.fontVariantNumeric = 'tabular-nums';
+      (function step(now) {
+        const k = Math.min(1, (now - t0) / 700), v = from + (end - from) * (1 - Math.pow(1 - k, 4));
+        node.nodeValue = k < 1 ? m[1] + v.toLocaleString('en-US', { minimumFractionDigits: places, maximumFractionDigits: places }) + m[4] : full;
+        if (k < 1) requestAnimationFrame(step); else f.style.fontVariantNumeric = '';
+      })(t0);
+    });
   }
 
   // ── Page tabs ─────────────────────────────────────────────────────────
@@ -163,6 +175,7 @@
       const f = $('[data-flower="' + CSS.escape(id) + '"]', head);
       if (!f) return;
       f.classList.toggle('done', done);
+      if (window.lifehubScene) window.lifehubScene($$('.head', head).indexOf(f), done);
       const all = $$('.head', head);
       const total = parseInt(head.dataset.total, 10);
       // With more items than flowers, the rest still count.
@@ -424,10 +437,6 @@
       input.value = text;
       refresh(true);
     });
-    if (new URLSearchParams(location.search).has('add')) {
-      history.replaceState(null, '', location.pathname);
-      open('add');
-    }
   }
 
   // Installable app: the worker only keeps static files and an offline page.

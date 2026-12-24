@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-lock-theme="light">
 <head>
 {% set canonical_url = request.url | replace('http://', 'https://') %}
 {% set og_image_url = url_for('static', filename='images/og-image.png', _external=True) | replace('http://', 'https://') %}
@@ -9,7 +9,7 @@
 <title>LifeHub | {{ tagline }}</title>
 <meta name="description" content="{{ blurb }}">
 <link rel="canonical" href="{{ canonical_url }}">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#0B1713">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="LifeHub">
 <meta property="og:title" content="LifeHub | {{ tagline }}">
@@ -23,76 +23,89 @@
 <meta name="twitter:title" content="LifeHub | {{ tagline }}">
 <meta name="twitter:description" content="{{ blurb }}">
 <meta name="twitter:image" content="{{ og_image_url }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='landing.css') }}?v={{ asset_version }}">
 </head>
 <body class="landing-page">
 <a href="#main" class="skip-link">Skip to content</a>
-<nav class="landing-nav" aria-label="Main">
+<nav class="top" id="top" aria-label="Main">
   <a href="{{ url_for('home') }}" class="brand">{% include "_brand_mark.html" %}LifeHub</a>
-  <div class="landing-nav-actions">
+  <div>
+    <a class="wide" href="#tools">Tools</a><a class="wide" href="#faq">Questions</a>
     {% if g.user_id %}<a class="btn" href="{{ url_for('dashboard') }}">Open LifeHub</a>
     {% else %}<a href="{{ url_for('login') }}">Log in</a><a class="btn" href="{{ url_for('register') }}">Create account</a>{% endif %}
   </div>
 </nav>
 
 <main id="main">
-<section class="hero">
-  <div class="hero-top">
-    <div class="hero-text">
+{# One day, told by scrolling. landing.js moves the light, the camera and the
+   cards; without it the first screen still stands on its own picture. #}
+<section class="day" id="day">
+  <div class="stage">
+    <canvas aria-hidden="true"></canvas>
+    <div class="beat hello on">
       <h1>One look, and you know your day</h1>
-      <p class="lead">Your habits, money, meals, to-dos and important papers in one private place. Each thing you finish today opens a flower.</p>
-      <div class="hero-ctas">
-        {% if g.user_id %}<a class="btn" href="{{ url_for('dashboard') }}">Open LifeHub</a>
-        {% else %}<a class="btn" href="{{ url_for('register') }}">Create a free account</a><p>No card needed</p>{% endif %}
+      <p class="lead">Habits, money, meals, to-dos and important papers in one private place. Each thing you finish opens a flower.</p>
+      <div class="ctas">{% if g.user_id %}<a class="btn go" href="{{ url_for('dashboard') }}">Open LifeHub</a>{% else %}<a class="btn go" href="{{ url_for('register') }}">Create a free account</a>{% endif %}{% if not g.user_id %}<span>Free, no card needed</span>{% endif %}</div>
+    </div>
+    <div class="beat">
+      <h2>Tick off the morning</h2>
+      <div class="panel ticks">
+        {% for h, at in [('Morning walk', '6 AM'), ('Read 20 minutes', '7 AM'), ('Drink 2 litres of water', '')] %}<p class="t"><i>{{ icon('check') }}</i>{{ h }}<span>{{ at }}</span></p>{% endfor %}
       </div>
     </div>
-    {% set plate = public_plate() %}{% include "_plate.html" %}
-  </div>
-  <div class="hero-shot">
-    {% for size, w, h in [('wide', 1360, 760), ('tall', 390, 560)] %}{% for th in ['light', 'dark'] %}<img class="{{ size }} on-{{ th }}" src="{{ url_for('static', filename='images/today-' ~ size ~ '-' ~ th ~ '.webp') }}" width="{{ w }}" height="{{ h }}" alt="The Today page with sample entries: what is due, today's habits, what is coming up and money left per day" loading="lazy">{% endfor %}{% endfor %}
-  </div>
-</section>
-
-<section class="landing-section">
-  <h2>Type it like you'd say it</h2>
-  <div class="demo">
-    <p class="sub" style="font-size:17px;color:var(--ink-2)">Press Add on any page and write a few words. LifeHub works out whether it's money, a meal, a to-do or a habit, shows you what it understood, and files it. Wrong guess? Tap the right one. Changed your mind? Undo.</p>
-    <div class="demo-box">
-      {% for i, t, d in [('arrow-up-right', '350 lunch', 'Expense, 350 ETB'), ('circle-check', 'renew passport 3 Oct yearly', 'To-do, repeats every year'), ('utensils', 'ate 200g banana for breakfast', 'Breakfast, 178 kcal'), ('repeat', 'stretch every day', 'Daily habit')] %}
-        <div class="demo-line">{{ icon(i) }}<strong>{{ t }}</strong><span>{{ d }}</span></div>
-      {% endfor %}
+    <div class="beat">
+      <h2>Say what lunch cost</h2>
+      <div class="panel say">
+        <p class="typed" aria-label="350 lunch"><span id="typed">350 lunch</span></p>
+        <p class="got">{{ icon('arrow-up-right') }}<b>Expense</b> 350 ETB in Food</p>
+      </div>
+      <div class="panel sun left"><b class="big" id="per-day">2,294</b><span>ETB a day for the rest of the month</span></div>
     </div>
+    <div class="beat">
+      <h2>Watch the line come down</h2>
+      <div class="panel sky line">
+        <p><b class="big" id="kg">71.2</b><span>kg, down 3.2 since September</span></p>
+        <svg viewBox="0 0 400 130" aria-hidden="true"><path id="line" pathLength="1" d="M4 22 C24 6 40 12 60 20 S96 40 118 38 150 26 172 44 206 70 232 68 268 62 290 78 318 104 340 100 372 112 394 116"/></svg>
+      </div>
+    </div>
+    <div class="beat">
+      <h2>All six done, all six open</h2>
+      <p class="lead">Tomorrow starts with fresh buds. On Sunday you see how the whole week went.</p>
+      <div class="ctas">{% if g.user_id %}<a class="btn go" href="{{ url_for('dashboard') }}">Open LifeHub</a>{% else %}<a class="btn go" href="{{ url_for('register') }}">Create a free account</a>{% endif %}</div>
+    </div>
+    <div class="clock" aria-hidden="true"><b id="clock">6:12</b><span class="track"><i id="track"></i></span></div>
   </div>
 </section>
 
-<section class="landing-section" id="features">
-  <h2>What it looks after</h2>
-  <div class="tools">
-    {% for i, t, d in [
-      ('repeat', 'Habits', 'Tick them off, see your last two weeks, and fill in the day you forgot.'),
-      ('wallet', 'Budget', 'What you can spend per day until the month ends, with rent and other bills already set aside.'),
-      ('circle-check', 'To do', 'With a date or without. Dated ones can reach you on Telegram.'),
-      ('utensils', 'Nutrition', 'Look up a food, or save your own, and see the day add up.'),
-      ('heart-pulse', 'Health and workouts', 'Your weight over time, and every set with your personal records marked.'),
-      ('notebook-pen', 'Notes', 'Words, photos and voice clips. Put a date on one and it joins your calendar.'),
-      ('id-card', 'ID vault', 'Your licence and ID, with a reminder a month before they expire.'),
-      ('key-round', 'Passwords', 'Encrypted, with a generator for strong new ones.')] %}
-      <div>{{ icon(i) }}<h3>{{ t }}</h3><p>{{ d }}</p></div>
-    {% endfor %}
+<section class="real">
+  <h2>This is the real screen</h2>
+  <p>What's due, what's coming up and what you can still spend, before you've finished your coffee.</p>
+  <div class="shots" id="shots">
+    <img class="desk" src="{{ url_for('static', filename='images/today-wide-light.webp') }}" width="1360" height="850" alt="The Today page with sample entries: the meadow, today's checklist and money left per day" loading="lazy">
+    <img class="phone" src="{{ url_for('static', filename='images/today-tall-dark.webp') }}" width="390" height="780" alt="The same page on a phone, in the dark theme" loading="lazy">
   </div>
 </section>
 
-<section class="landing-section" id="how-it-works">
-  <h2>How it works</h2>
-  <ol class="steps">
-    <li><h3>Create an account</h3><p>An email and a password, and you're in.</p></li>
-    <li><h3>Add one or two habits</h3><p>Start small. Use the other tools when you need them, or not at all.</p></li>
-    <li><h3>Look in once a day</h3><p>Today shows what's due and what you've done. On Sunday, see how the week went.</p></li>
-  </ol>
+<section class="tools" id="tools">
+  <h2 class="sr-only">What it looks after</h2>
+  <div class="names" role="tablist" aria-label="Tools" aria-orientation="vertical">
+    {% for t in ['Habits', 'Budget', 'To do', 'Nutrition', 'Health', 'Notes', 'ID vault', 'Passwords'] %}<button type="button" role="tab" id="t{{ loop.index }}" aria-controls="p{{ loop.index }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ 0 if loop.first else -1 }}">{{ t }}</button>{% endfor %}
+  </div>
+  <div class="views">
+    <div role="tabpanel" id="p1" aria-labelledby="t1" class="on"><div class="art a-habits">{% for i in range(56) %}<i {% if i in (4, 11, 19, 20, 33, 47) %}class="no"{% endif %} style="--i:{{ i }}"></i>{% endfor %}</div><p>Tick them off, see your last two weeks, and fill in the day you forgot.</p></div>
+    <div role="tabpanel" id="p2" aria-labelledby="t2"><div class="art a-budget">{% for n, w in [('Rent', 76), ('Transport', 22), ('Food', 34), ('Going out', 12)] %}<p><span>{{ n }}</span><i style="--w:{{ w }}%;--i:{{ loop.index }}"></i></p>{% endfor %}</div><p>What you can spend per day until the month ends, with rent and other bills already set aside.</p></div>
+    <div role="tabpanel" id="p3" aria-labelledby="t3"><div class="art a-todo">{% for n in ['Return library books', 'Pay internet bill', 'Call Hana'] %}<p style="--i:{{ loop.index }}"><i>{{ icon('check') }}</i>{{ n }}</p>{% endfor %}</div><p>With a date or without. Dated ones can reach you on Telegram.</p></div>
+    <div role="tabpanel" id="p4" aria-labelledby="t4"><div class="art a-food"><svg viewBox="0 0 200 200" aria-hidden="true">{% for r, v in [(88, 0.72), (68, 0.55), (48, 0.84)] %}<circle class="bg" cx="100" cy="100" r="{{ r }}"/><circle class="arc c{{ loop.index }}" cx="100" cy="100" r="{{ r }}" pathLength="1" style="--v:{{ v }};--i:{{ loop.index }}"/>{% endfor %}</svg><b class="big">1,640<small>kcal</small></b></div><p>Look up a food, or save your own, and see the day add up.</p></div>
+    <div role="tabpanel" id="p5" aria-labelledby="t5"><div class="art a-health">{% for h in [35, 60, 0, 80, 45, 100, 20] %}<i style="--h:{{ h }}%;--i:{{ loop.index }}"></i>{% endfor %}</div><p>Your weight over time, and every gym set with your personal records marked.</p></div>
+    <div role="tabpanel" id="p6" aria-labelledby="t6"><div class="art a-notes"><div>{% for h in [20, 45, 80, 35, 60, 95, 50, 30, 75, 100, 55, 25, 65, 85, 40, 70, 30, 50, 20] %}<i style="--h:{{ h }}%;--i:{{ loop.index }}"></i>{% endfor %}</div><p>Gate code is 44, ask for Abebe</p></div><p>Words, photos and voice clips. Put a date on one and it joins your calendar.</p></div>
+    <div role="tabpanel" id="p7" aria-labelledby="t7"><div class="art a-vault"><div class="idc"><span class="face"></span><span class="rows"><i></i><i></i><i></i><i></i></span></div><b>Expires in 30 days</b></div><p>Your licence and ID, blurred until you tap, with a reminder a month before they expire.</p></div>
+    <div role="tabpanel" id="p8" aria-labelledby="t8"><div class="art a-pass" aria-hidden="true">{% for c in 'q7R!mZ2w&Lx9' %}<i style="--i:{{ loop.index }}"><b>{{ c }}</b></i>{% endfor %}</div><p>Encrypted, with a generator for strong new ones.</p></div>
+  </div>
 </section>
 
-<section class="landing-section" id="faq">
+<section class="faq" id="faq">
   <h2>Questions people ask</h2>
-  <div class="faq-list">
+  <div>
     {% for q, a in [
       ('Is my data private?', "Everything you log is tied to your account and shown only to you, unless you share a date yourself. Saved passwords are encrypted. There are no ads and no trackers."),
       ('Is it really free?', "Yes. There's no paid tier and no trial that runs out."),
@@ -104,17 +117,17 @@
   </div>
 </section>
 
-<section class="landing-section closing">
-  {% if g.user_id %}<h2>Pick up where you left off</h2><a class="btn" href="{{ url_for('dashboard') }}">Open LifeHub</a>
-  {% else %}<h2>Start with one habit today</h2><a class="btn" href="{{ url_for('register') }}">Create a free account</a>{% endif %}
+<section class="end">
+  <h2>{{ 'Pick up where you left off' if g.user_id else 'Start with one habit' }}</h2>
+  {% if g.user_id %}<a class="btn go" href="{{ url_for('dashboard') }}">Open LifeHub</a>{% else %}<a class="btn go" href="{{ url_for('register') }}">Create a free account</a>{% endif %}
 </section>
 </main>
 
-<footer class="landing-footer"><div>
+<footer class="foot">
   <span>© {{ current_year }} LifeHub, built by Zemen in Addis Ababa, Ethiopia</span>
-  <a href="#features">Features</a><a href="#faq">Questions</a>
-  {% if not g.user_id %}<a href="{{ url_for('login') }}">Log in</a>{% endif %}
   <a href="mailto:zemexasma@gmail.com">zemexasma@gmail.com</a>
-</div></footer>
+</footer>
+<script src="{{ url_for('static', filename='meadow.js') }}?v={{ asset_version }}"></script>
+<script src="{{ url_for('static', filename='landing.js') }}?v={{ asset_version }}"></script>
 </body>
 </html>

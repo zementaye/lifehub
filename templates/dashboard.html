@@ -4,8 +4,10 @@
 {% block content %}
 {% set left = flower_total - flower_done %}
 <header class="today-head" id="today" data-total="{{ flower_total }}" data-hidden-done="{{ flower_extra_done }}">
+  <canvas aria-hidden="true"></canvas>
   <div>
-    <h1>{{ today.strftime('%A') }}, {{ today.day }} {{ today.strftime('%B') }}</h1>
+    {% if me.name %}<p class="hi">Good {{ 'morning' if 4 <= hour < 12 else 'afternoon' if hour < 18 and hour >= 12 else 'evening' }}, {{ me.name }}</p>{% endif %}
+    <h1><span>{{ today.strftime('%A') }}</span> <span>{{ today.day }} {{ today.strftime('%B') }}</span></h1>
     {% if ethiopian %}<p class="eth">{{ ethiopian.label }}</p>{% endif %}
     <p class="tally" id="tally" role="status">
       {%- if not flower_total %}Nothing planned today
@@ -21,6 +23,14 @@
   <input type="text" id="quick-text" name="text" placeholder="350 lunch, or call Hana tomorrow" maxlength="300" autocomplete="off" required enterkeyhint="go">
   <button type="submit">Add</button>
 </form>
+
+{% set repeats = [] %}{% if 'nutrition' not in me.off %}{% for u in usual.food[:3] %}{% set _ = repeats.append(('food', u.id, u.name, (u.kcal | money) ~ ' kcal')) %}{% endfor %}{% endif %}{% if 'budget' not in me.off %}{% for u in usual.expense[:3] %}{% set _ = repeats.append(('expense', u.id, u.name, (u.amount | money) ~ ' ' ~ currency)) %}{% endfor %}{% endif %}
+{% if repeats %}
+<div class="again" role="group" aria-label="Log again">
+  <span>Log again</span>
+  {% for k, id, name, detail in repeats %}<button type="button" data-again="{{ id }}" data-kind="{{ k }}" data-meal="{{ usual.meal }}">{{ icon('utensils' if k == 'food' else 'arrow-up-right', 's') }}{{ name }}<small>{{ detail }}</small></button>{% endfor %}
+</div>
+{% endif %}
 
 <div class="cols">
   <div class="stack">
@@ -94,7 +104,14 @@
   </div>
 
   <div class="stack">
-    <section class="card" aria-labelledby="next-h">
+    {% for c in me.cards %}
+    {% if c == 'money' and 'budget' not in me.off %}
+    <section class="card tone-sun" aria-labelledby="money-h">
+      <div class="card-head"><h2 id="money-h">Money this month</h2><a href="{{ url_for('budget') }}">Budget</a></div>
+      {% include "_safe_to_spend.html" %}
+    </section>
+    {% elif c == 'next' and 'calendar_view' not in me.off %}
+    <section class="card tone-deep" aria-labelledby="next-h">
       <div class="card-head"><h2 id="next-h">Coming up</h2><a href="{{ url_for('calendar_view') }}">Calendar</a></div>
       {% if next_up %}
         <a class="next-up-date" href="{{ url_for('calendar_view', month=next_up.date.strftime('%Y-%m')) }}" style="color:inherit;text-decoration:none">
@@ -116,20 +133,15 @@
         <p class="muted">Nothing ahead yet. Dated to-dos, birthdays in your notes and documents that expire show up here.</p>
       {% endif %}
     </section>
-
-    <section class="card" aria-labelledby="money-h">
-      <div class="card-head"><h2 id="money-h">Money this month</h2><a href="{{ url_for('budget') }}">Budget</a></div>
-      {% include "_safe_to_spend.html" %}
-    </section>
-
+    {% elif c == 'food' and 'nutrition' not in me.off %}
     <section class="card page-nutrition" aria-labelledby="food-h">
       <div class="card-head"><h2 id="food-h">Food today</h2><a href="{{ url_for('nutrition') }}">Log a meal</a></div>
       <p><span class="stat-value">{{ totals.calories | money }}</span> <span class="muted">{% if goal_calories %}of {{ goal_calories | money }} {% endif %}kcal</span></p>
       {% if goal_calories %}<div class="budget-bar-track"><div class="budget-bar-fill {{ 'over' if totals.calories > goal_calories }}" data-target-pct="{{ totals.calories / goal_calories * 100 }}"></div></div>{% endif %}
       <p class="muted">{{ totals.protein_g | money }} g protein, {{ totals.carbs_g | money }} g carbs, {{ totals.fat_g | money }} g fat</p>
     </section>
-
-    <section class="card" aria-labelledby="body-h">
+    {% elif c == 'body' and 'health' not in me.off %}
+    <section class="card tone-sky" aria-labelledby="body-h">
       <div class="card-head"><h2 id="body-h">Body</h2><a href="{{ url_for('health') }}">Health</a></div>
       {% if latest_weight %}
         <p><span class="stat-value">{{ latest_weight.weight_kg }}<small>kg</small></span>{% if bmi %} <span class="muted">BMI {{ bmi }}, <span class="bmi-tag bmi-{{ bmi_category_slug }}">{{ bmi_category | lower }}</span></span>{% endif %}</p>
@@ -145,6 +157,13 @@
         <p class="muted">Log a weight and your height on the Health page to see your trend and BMI.</p>
       {% endif %}
     </section>
+    {% endif %}
+    {% endfor %}
   </div>
 </div>
+{% if not me.name %}<div class="resume">{{ icon('sliders-horizontal') }}<div><strong>Make it yours</strong><p>Add your name, hide what you don't use, and put your cards in order.</p></div><a class="btn secondary small" href="{{ url_for('personalise') }}">Personalise</a></div>{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='meadow.js') }}?v={{ asset_version }}"></script>
+<script src="{{ url_for('static', filename='scenes.js') }}?v={{ asset_version }}"></script>
 {% endblock %}

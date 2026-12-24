@@ -20,7 +20,7 @@
   <h3>Log activity</h3>
   <p class="muted">For football, a run or anything one-off. Gym sets go in <a href="{{ url_for('workouts_page') }}">Workouts</a>.</p>
   <form method="post" action="{{ url_for('add_session') }}" class="inline-form">
-    <label>Type <select name="type"><option>Football</option><option>Tennis</option><option>Running</option><option>Other</option></select></label>
+    <label>Type <select name="type"><option>Football</option><option>Running</option><option>Walking</option><option>Cycling</option><option>Swimming</option><option>Basketball</option><option>Volleyball</option><option>Tennis</option><option>Hiking</option><option>Dance</option><option>Yoga</option><option>Other</option></select></label>
     <label>Minutes <input type="number" name="duration_minutes" min="0" max="1440" inputmode="numeric"></label>
     <label>Date <input type="date" name="date" value="{{ today }}" max="{{ today }}"></label>
     <label class="grow"><span>Notes <span class="optional">(optional)</span></span> <input type="text" name="notes"></label>
@@ -29,7 +29,7 @@
 </section>
 
 <div class="cols">
-  <section class="card">
+  <section class="card tone-sky">
     <div class="card-head"><h2>Weight</h2>{% if weight_chart %}<span class="muted">{{ '%+.1f' | format(weight_chart.change) | replace('-', '−') }} kg since {{ weight_chart.first.date }}</span>{% endif %}</div>
     {% if weights %}<p class="figure">{{ weights[0].weight_kg }} <small>kg</small></p>{% endif %}
     {% if weight_chart %}

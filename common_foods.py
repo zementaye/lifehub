@@ -13,6 +13,7 @@ COMMON_FOODS = [
     ("Chicken breast, cooked, skinless", 165, 31.0, 0.0, 3.6, 0.0),
     ("Chicken thigh, cooked, skinless", 209, 26.0, 0.0, 10.9, 0.0),
     ("Beef, ground 85% lean, cooked", 250, 26.0, 0.0, 15.0, 0.0),
+    ("Egg, boiled", 155, 12.6, 1.1, 10.6, 0.0),
     ("Egg, whole, raw", 143, 12.6, 0.7, 9.5, 0.0),
     ("Salmon, cooked", 208, 20.0, 0.0, 13.0, 0.0),
     ("Tuna, canned in water", 116, 26.0, 0.0, 1.0, 0.0),
@@ -22,6 +23,8 @@ COMMON_FOODS = [
     ("Greek yogurt, plain, nonfat", 59, 10.0, 3.6, 0.4, 0.0),
 
     # Grains & carbs
+    ("Pasta or spaghetti, cooked", 158, 5.8, 30.9, 0.9, 1.8),
+    ("Potato, boiled", 87, 1.9, 20.1, 0.1, 1.8),
     ("White rice, cooked", 130, 2.7, 28.0, 0.3, 0.4),
     ("Brown rice, cooked", 123, 2.7, 26.0, 1.0, 1.6),
     ("Injera (teff flatbread)", 166, 5.5, 34.0, 1.0, 3.0),
@@ -64,23 +67,3 @@ COMMON_FOODS = [
     ("Onion", 40, 1.1, 9.3, 0.1, 1.7),
 ]
 
-
-def search_common_foods(query: str) -> list[dict]:
-    q = query.strip().lower()
-    if not q:
-        return []
-    results = []
-    for name, cal, protein, carbs, fat, fiber in COMMON_FOODS:
-        if q in name.lower():
-            results.append({
-                "fdc_id": None,
-                "name": name,
-                "brand": "",
-                "generic": True,
-                "calories": cal,
-                "protein_g": protein,
-                "carbs_g": carbs,
-                "fat_g": fat,
-                "fiber_g": fiber,
-            })
-    return results

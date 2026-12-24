@@ -41,10 +41,12 @@ python app.py
 
 Open http://localhost:5000 — that's it, no login needed locally.
 
-### Get a free USDA nutrition API key (optional but recommended)
-The app ships with `DEMO_KEY` which works but is rate-limited (~30 requests/hour).
-For real use: https://api.data.gov/signup/ — instant, free, no approval wait.
-Put it in `.env` as `USDA_API_KEY`.
+### Food and exercise data
+Both ship with the app in `reference/`, so there is no key to get. Foods are
+13,124 entries from USDA FoodData Central (public domain) plus Ethiopian
+dishes worked out from their ingredients. Exercises are the public-domain Free
+Exercise DB. Packaged products, by barcode or name, come from Open Food Facts
+(ODbL), which needs an internet connection but no key.
 
 ### Connect Telegram notifications
 You can do this from the **Settings** page in the app itself — no env vars or

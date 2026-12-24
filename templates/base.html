@@ -21,20 +21,10 @@
   <nav class="sidebar-nav">
     {{ nav('dashboard', 'house', 'Today') }}
     {{ nav('review', 'chart-column', 'Week in review') }}
-    <div class="sidebar-group-label">Plan</div>
-    {{ nav('calendar_view', 'calendar-days', 'Calendar') }}
-    {{ nav('reminders', 'circle-check', 'To do') }}
-    {{ nav('habits', 'repeat', 'Habits') }}
-    {{ nav('bucket_list', 'mountain', 'Bucket list') }}
-    <div class="sidebar-group-label">Money and body</div>
-    {{ nav('budget', 'wallet', 'Budget') }}
-    {{ nav('health', 'heart-pulse', 'Health') }}
-    {{ nav('workouts_page', 'dumbbell', 'Workouts', ('workout_session',)) }}
-    {{ nav('nutrition', 'utensils', 'Nutrition', ('nutrition_meal',)) }}
-    <div class="sidebar-group-label">Keep</div>
-    {{ nav('notes', 'notebook-pen', 'Notes') }}
-    {{ nav('vault', 'id-card', 'ID vault') }}
-    {{ nav('passwords', 'key-round', 'Passwords') }}
+    {% for group, tools in all_tools %}{% set shown = tools | rejectattr(0, 'in', me.off) | list %}{% if shown %}
+    <div class="sidebar-group-label">{{ group }}</div>
+    {% for e, i, label in shown %}{{ nav(e, i, label, {'workouts_page': ('workout_session',), 'nutrition': ('nutrition_meal',)}.get(e, ())) }}
+    {% endfor %}{% endif %}{% endfor %}
     <div class="spacer"></div>
     {{ nav('settings', 'settings', 'Settings') }}
     {{ nav('profile', 'user', 'Profile') }}
@@ -47,7 +37,7 @@
     <a href="{{ url_for('dashboard') }}" class="brand">{% include "_brand_mark.html" %}LifeHub</a>
     <button type="button" class="search-trigger" data-cmd="search" aria-label="Find or add anything">{{ icon('search') }}<span class="label">Find or add anything</span><span class="keys"><kbd>Ctrl</kbd><kbd>K</kbd></span></button>
     <div class="topbar-end">
-      <button type="button" class="add-btn secondary" data-cmd="add">{{ icon('plus') }}Add</button>
+      <button type="button" class="add-btn" data-log="">{{ icon('plus') }}Add</button>
       {% if user %}<button type="button" id="ai-fab" class="icon-link" aria-haspopup="dialog" aria-expanded="false" aria-controls="ai-popup" aria-label="Open assistant">{{ icon('wand-sparkles') }}<span class="label">Ask</span></button>{% endif %}
       <a href="{{ url_for('notifications') }}" class="icon-link" aria-label="Notifications{% if unread %}, {{ unread }} unread{% endif %}">{{ icon('bell') }}{% if unread %}<span class="count">{{ unread if unread < 100 else '99+' }}</span>{% endif %}</a>
     </div>
@@ -71,9 +61,11 @@
 <nav class="tabbar" aria-label="Main">
   <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint == 'dashboard' }}">{{ icon('house') }}Today</a>
   <a href="{{ url_for('calendar_view') }}" class="{{ 'active' if request.endpoint == 'calendar_view' }}">{{ icon('calendar-days') }}Calendar</a>
-  <button type="button" class="tab-add" data-cmd="add" aria-label="Add something">{{ icon('plus') }}</button>
-  <a href="{{ url_for('budget') }}" class="{{ 'active' if request.endpoint == 'budget' }}">{{ icon('wallet') }}Budget</a>
-  <button type="button" id="sidebarToggle" class="{{ 'active' if request.endpoint not in ('dashboard', 'calendar_view', 'budget') }}" aria-controls="sidebar" aria-expanded="false">{{ icon('menu') }}Menu</button>
+  <button type="button" class="tab-add" data-log="" aria-label="Add something">{{ icon('plus') }}</button>
+  {# The fourth place goes to the first of these the person uses #}
+  {% set fourth = [('budget', 'wallet', 'Budget'), ('nutrition', 'utensils', 'Food'), ('habits', 'repeat', 'Habits'), ('notes', 'notebook-pen', 'Notes'), ('profile', 'user', 'Profile')] | rejectattr(0, 'in', me.off) | first %}
+  <a href="{{ url_for(fourth[0]) }}" class="{{ 'active' if request.endpoint == fourth[0] }}">{{ icon(fourth[1]) }}{{ fourth[2] }}</a>
+  <button type="button" id="sidebarToggle" class="{{ 'active' if request.endpoint not in ('dashboard', 'calendar_view', fourth[0]) }}" aria-controls="sidebar" aria-expanded="false">{{ icon('menu') }}Menu</button>
 </nav>
 
 <!-- Command bar: find or add anything. See hub.js. -->
@@ -96,8 +88,10 @@
   ('workouts_page', 'dumbbell', 'Workouts', 'gym lift exercise'), ('health', 'heart-pulse', 'Health', 'weight bmi body activity'),
   ('vault', 'id-card', 'ID vault', 'documents passport licence license'), ('passwords', 'key-round', 'Passwords', 'login'),
   ('bucket_list', 'mountain', 'Bucket list', 'goals someday'), ('notifications', 'bell', 'Notifications', 'alerts'),
-  ('settings', 'settings', 'Settings', 'theme dark light currency timezone telegram backup export'), ('profile', 'user', 'Profile', 'account password 2fa log out delete')] %}
+  ('personalise', 'sliders-horizontal', 'Personalise', 'name menu order cards'), ('settings', 'settings', 'Settings', 'theme dark light currency timezone telegram backup export'), ('profile', 'user', 'Profile', 'account password 2fa log out delete')] %}
 <script type="application/json" id="cmd-pages">[{% for e, i, t, w in cmd_pages %}{"url": {{ url_for(e) | tojson }}, "icon": {{ i | tojson }}, "title": {{ t | tojson }}, "words": {{ w | tojson }}}{{ ',' if not loop.last }}{% endfor %}]</script>
+
+{% include "_log_sheet.html" %}
 
 <!-- Shared confirmation dialog for any form with data-confirm. See app.js. -->
 <div id="confirm-modal-overlay" class="confirm-modal-overlay" style="display:none;">
@@ -154,6 +148,7 @@
 
 <script src="{{ url_for('static', filename='app.js') }}?v={{ asset_version }}"></script>
 <script src="{{ url_for('static', filename='hub.js') }}?v={{ asset_version }}"></script>
+<script src="{{ url_for('static', filename='log.js') }}?v={{ asset_version }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

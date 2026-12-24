@@ -1,0 +1,30 @@
+{# The Add sheet: the quickest way to log something, made for a thumb. The
+   lists inside are filled by log.js when it opens. #}
+{% set kinds = [('expense', 'Spent', 'budget'), ('food', 'Ate', 'nutrition'), ('todo', 'To do', 'reminders'), ('weight', 'Weight', 'health'), ('habit', 'Habit', 'habits'), ('note', 'Note', 'notes'), ('income', 'Earned', 'budget')] %}
+<div class="overlay sheet" id="log" hidden>
+  <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="log-h">
+    <div class="sheet-head"><h2 id="log-h">Add</h2><button type="button" class="btn-icon" data-log-close aria-label="Close">{{ icon('x') }}</button></div>
+    <div class="sheet-tabs" role="tablist" aria-label="What to add">
+      {% for k, label, tool in kinds if tool not in me.off %}<button type="button" role="tab" data-kind="{{ k }}" aria-controls="sheet-{{ 'money' if k in ('expense', 'income') else k }}">{{ label }}</button>{% endfor %}
+    </div>
+    <div class="sheet-body">
+      <form id="sheet-money" data-pane="expense income">
+        <label class="huge"><span class="sr-only">Amount</span><input type="text" name="amount" inputmode="decimal" placeholder="0" autocomplete="off" maxlength="14"><span data-currency></span></label>
+        <div class="chips" data-list="expense" aria-label="Log again"></div>
+        <label class="field"><span>What for <span class="optional">(optional)</span></span><input type="text" name="title" maxlength="200" autocomplete="off"></label>
+        <div class="field" data-categories><span>Category</span><div class="chips" data-list="categories"></div></div>
+        <button type="submit" class="go">Save</button>
+      </form>
+      <div id="sheet-food" data-pane="food">
+        <div class="segmented meals" role="radiogroup" aria-label="Meal">{% for m in ['breakfast', 'lunch', 'dinner', 'snack'] %}<label><input type="radio" name="log-meal" value="{{ m }}"><span>{{ m | capitalize }}</span></label>{% endfor %}</div>
+        <div class="usual-foods" data-list="food"></div>
+        {% with pick_id = 'sheet' %}{% include "_food_picker.html" %}{% endwith %}
+      </div>
+      <form id="sheet-todo" data-pane="todo"><label class="field">What needs doing?<input type="text" name="text" maxlength="300" autocomplete="off" placeholder="Call Hana tomorrow" required></label><p class="hint">Add a day, like "Friday" or "3 Oct yearly", and it lands on your calendar.</p><button type="submit" class="go">Add to-do</button></form>
+      <form id="sheet-weight" data-pane="weight"><div class="huge step"><button type="button" class="secondary" data-by="-0.1" aria-label="0.1 kg less">−</button><label><span class="sr-only">Weight in kg</span><input type="text" name="weight" inputmode="decimal" placeholder="70" autocomplete="off" maxlength="6" required><span>kg</span></label><button type="button" class="secondary" data-by="0.1" aria-label="0.1 kg more">+</button></div><button type="submit" class="go">Save today's weight</button></form>
+      <form id="sheet-habit" data-pane="habit"><label class="field">What do you want to keep doing?<input type="text" name="text" maxlength="200" autocomplete="off" placeholder="Stretch" required></label><div class="segmented" role="radiogroup" aria-label="How often">{% for v, l in [('daily', 'Every day'), ('weekly', 'Every week'), ('monthly', 'Every month')] %}<label><input type="radio" name="often" value="{{ v }}" {{ 'checked' if loop.first }}><span>{{ l }}</span></label>{% endfor %}</div><button type="submit" class="go">Add habit</button></form>
+      <form id="sheet-note" data-pane="note"><label class="field">Note<textarea name="text" rows="4" maxlength="290" required></textarea></label><p class="hint">For photos, voice or longer notes, open <a href="{{ url_for('notes') }}#add">Notes</a>.</p><button type="submit" class="go">Save note</button></form>
+    </div>
+    <button type="button" class="quiet sheet-type" data-cmd="add">{{ icon('corner-down-left', 's') }}Type it as a sentence instead</button>
+  </div>
+</div>

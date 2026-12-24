@@ -16,8 +16,8 @@ commit() writes exactly one row and undo() removes that same row.
 import re
 from datetime import date, timedelta
 
-import common_foods
 import db
+import nutrition_api
 import scheduler
 
 KINDS = ("todo", "expense", "income", "note", "habit", "weight", "food")
@@ -143,14 +143,12 @@ def extract_recurrence(text):
 
 
 def _find_food(phrase, conn, user_id):
-    """Best match among the user's custom foods, then the built-in list."""
+    """Best match among the user's own foods, then the food database."""
     words = [w for w in re.findall(r"[a-z']+", phrase.lower()) if len(w) > 2]
     if not words:
         return None
     foods = [dict(r) for r in conn.execute(
         "SELECT name, calories, protein_g, carbs_g, fat_g, fiber_g FROM custom_foods WHERE user_id = ?", (user_id,))]
-    foods += [dict(zip(("name", "calories", "protein_g", "carbs_g", "fat_g", "fiber_g"), f))
-              for f in common_foods.COMMON_FOODS]
     best, best_score = None, 0.0
     for f in foods:
         name_words = re.findall(r"[a-z']+", f["name"].lower())
@@ -159,7 +157,7 @@ def _find_food(phrase, conn, user_id):
         # Every word the person typed has to be in the food's name.
         if hits == len(words) and score > best_score:
             best, best_score = f, score
-    return best
+    return best or nutrition_api.best_match(phrase)
 
 
 def _guess_category(description, conn, user_id):
@@ -351,6 +349,43 @@ def commit(entry, user_id):
         else:
             raise ValueError("Unknown type")
         return kind, cur.lastrowid
+
+
+def again(kind, row_id, user_id, meal=None):
+    """Logs an earlier expense or food once more, dated today."""
+    today = scheduler.today_local(user_id).isoformat()
+    with db.get_conn() as conn:
+        if kind == "food":
+            r = conn.execute("SELECT * FROM food_log WHERE id = ? AND user_id = ?", (row_id, user_id)).fetchone()
+            if r:
+                meal = meal if meal in ("breakfast", "lunch", "dinner", "snack") else r["meal"]
+                grams = r["servings"] * 100
+                return {"kind": "food", "title": r["name"], "grams": grams, "meal": meal, "date": today,
+                        "food": {k: r[k] for k in ("name", "calories", "protein_g", "carbs_g", "fat_g", "fiber_g")},
+                        "calories": round(r["calories"] * r["servings"])}
+        elif kind == "expense":
+            r = conn.execute("SELECT * FROM transactions WHERE id = ? AND user_id = ? AND type = 'expense'", (row_id, user_id)).fetchone()
+            if r:
+                return {"kind": "expense", "amount": r["amount"], "title": r["description"] or "", "category_id": r["category_id"],
+                        "currency": db.get_setting(user_id, "currency", "ETB") or "ETB", "date": today}
+    return None
+
+
+def usual(user_id, meal):
+    """What this person logs over and over: one tap each on Today and in the
+    Add sheet. Foods are the ones they eat at this meal."""
+    since = (scheduler.today_local(user_id) - timedelta(days=60)).isoformat()
+    with db.get_conn() as conn:
+        spend = conn.execute(
+            "SELECT MAX(id) AS id, description AS name, amount, COUNT(*) AS n FROM transactions WHERE user_id = ? AND type = 'expense' "
+            "AND date >= ? AND description IS NOT NULL AND description != '' GROUP BY lower(description), amount HAVING COUNT(*) > 1 "
+            "ORDER BY n DESC, id DESC LIMIT 4", (user_id, since)).fetchall()
+        eat = conn.execute(
+            "SELECT MAX(id) AS id, name, servings, calories, COUNT(*) AS n FROM food_log WHERE user_id = ? AND date >= ? AND meal = ? "
+            "GROUP BY lower(name) ORDER BY n DESC, id DESC LIMIT 6", (user_id, since, meal)).fetchall()
+    return {"meal": meal,
+            "expense": [{"id": r["id"], "name": r["name"], "amount": r["amount"]} for r in spend],
+            "food": [{"id": r["id"], "name": r["name"], "grams": round(r["servings"] * 100), "kcal": round(r["calories"] * r["servings"])} for r in eat]}
 
 
 def undo(kind, row_id, user_id):

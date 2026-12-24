@@ -1478,3 +1478,11 @@ Changed files: `templates/home.html`, `CHAT_HISTORY.md`.
 - Feedback: the first redesign felt childish. The hill, sun and cartoon flowers are replaced by a botanical drawing of the adey abeba (`botanical.py`, `templates/_plate.html`). It still opens one flower per thing done.
 - Lighter type at normal width, ink buttons instead of yellow, toned-down colours, smaller corners, square checkboxes, no strikethrough or bounce. Sign-in is a split page, and the landing page shows the real Today page.
 - Removed `templates/_hills.html` and `templates/_flower.html`. No feature changed.
+
+## 2026-12-24 — New look, 3D meadow, faster logging, food and exercise data
+- Whole UI redesigned: deep green and saffron, colour panels, condensed titles. New landing page told as one day by scrolling, with a real-time 3D field of adey abeba (`static/meadow.js`). Today's flowers are the same field, one per habit or task.
+- ID vault: PDFs now have a cover, so every document is the same size and there are no gaps.
+- Nutrition: search was hiding all USDA results behind a 60-item list, and used a shared demo key. The app now ships 13,124 USDA foods and 18 Ethiopian dishes (estimates from ingredients) in `reference/`. No key needed; `USDA_API_KEY` is gone. Packaged foods by name or barcode come from Open Food Facts.
+- Workouts: 897 exercises with muscles and steps, last time's sets, repeat a workout, rest timer.
+- Add sheet for money, food, to-do, weight, habit and note, with one-tap repeats and undo. New routes: `/log`, `/log/options`, `/nutrition/barcode/<code>`, `/nutrition/copy`, `/workouts/exercises`, `/workouts/<id>/repeat`.
+- `/personalise`: name, which tools show, order of the Today cards, colour. New accounts start there. Uses the settings table, no database change.

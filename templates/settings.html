@@ -5,6 +5,11 @@
 <div class="page-head"><div><h1>Settings</h1></div></div>
 
 <section class="setting">
+  <div><h2>Make it yours</h2><p>Your name, the tools in your menu and the order of your cards.</p></div>
+  <div><a class="btn" href="{{ url_for('personalise') }}">{{ icon('sliders-horizontal', 's') }}Personalise</a></div>
+</section>
+
+<section class="setting">
   <div><h2>Appearance</h2><p>Saved on this device.</p></div>
   <div>
     <div class="segmented" role="radiogroup" aria-label="Theme">
@@ -13,8 +18,8 @@
       <label><input type="radio" name="theme" value="dark"><span>{{ icon('moon', 's') }}Dark</span></label>
     </div>
     <div class="palette-picker" id="palettePicker" role="group" aria-label="Accent colour">
-      {% for pid, pname, color in [('amber', 'Amber', '#C6921F'), ('ocean', 'Ocean', '#2B5F86'), ('sunset', 'Sunset', '#99452A'), ('forest', 'Forest', '#345E45'), ('grape', 'Grape', '#5E4B85'), ('mono', 'Mono', '#24282B')] %}
-        <button type="button" class="palette-swatch" data-palette="{{ pid }}"><span class="palette-dots" style="background:{{ color }};box-shadow:0 0 0 1px var(--border)"></span>{{ pname }}</button>
+      {% for pid, pname in [('amber', 'Meadow'), ('ocean', 'Ocean'), ('sunset', 'Sunset'), ('forest', 'Forest'), ('grape', 'Grape'), ('mono', 'Mono')] %}
+        <button type="button" class="palette-swatch" data-palette="{{ pid }}"><span class="palette-dots"></span>{{ pname }}</button>
       {% endfor %}
     </div>
   </div>
