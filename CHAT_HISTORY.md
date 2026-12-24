@@ -1486,3 +1486,9 @@ Changed files: `templates/home.html`, `CHAT_HISTORY.md`.
 - Workouts: 897 exercises with muscles and steps, last time's sets, repeat a workout, rest timer.
 - Add sheet for money, food, to-do, weight, habit and note, with one-tap repeats and undo. New routes: `/log`, `/log/options`, `/nutrition/barcode/<code>`, `/nutrition/copy`, `/workouts/exercises`, `/workouts/<id>/repeat`.
 - `/personalise`: name, which tools show, order of the Today cards, colour. New accounts start there. Uses the settings table, no database change.
+
+## 2026-12-24 — A road instead of flowers, movement in every direction
+- Flowers are gone everywhere. The 3D scene is now a road through the Ethiopian highlands (`static/road.js`) that lights up as things get done, still dawn to night.
+- Landing page: the camera moves across, up, diagonally and back, and the words follow. The app's screens cross sideways.
+- Week in review draws the week as a ridge. Page changes arrive from the side you moved in the menu.
+- Removed `botanical.py`, `static/meadow.js`, `templates/_plate.html`, `templates/_bloom.html` and the old pictures. No data or feature changed.

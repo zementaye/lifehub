@@ -1,6 +1,6 @@
 /* LifeHub design system.
 
-   Deep green, saffron and sky, after a hillside of adey abeba. The menu is a
+   Deep green, saffron and sky, after the Ethiopian highlands. The menu is a
    deep panel, the most important number on a page sits on saffron, and
    everything you read or type into stays on a plain surface. Titles and big
    figures use the condensed width of the same typeface.
@@ -405,20 +405,6 @@ button.checkbox-btn.checked { background: var(--success); border-color: var(--su
 .page-tabs button[aria-selected="true"] { background: var(--deep); color: #fff; }
 
 /* ── Today ──────────────────────────────────────────────────────────── */
-.plate { --petal-0:#B97A0C; --petal-1:#C98A10; --petal-2:#E3AC22; --petal-3:#EDC04A; --petal-line:#7A4E08; --stem:#566B59; --leaf:#7F9682; --leaf-line:#4A5F4E; --disc:#6B4310; --disc-hi:#C58A24; display:block; overflow:visible; }
-[data-theme="dark"] .plate { --petal-0:#A96F0E; --petal-1:#B97D12; --petal-2:#D9A126; --petal-3:#E6B94C; --petal-line:#6B4508; --stem:#8BA08E; --leaf:#5A7060; --leaf-line:#9DB2A0; --disc:#4A2E0A; --disc-hi:#C58A24; }
-.plate .stem { fill:none; stroke:var(--stem); stroke-linecap:round; }
-.plate .leaf { fill:var(--leaf); stroke:var(--leaf-line); stroke-width:.5; stroke-linejoin:round; }
-.plate .rib { fill:none; stroke:var(--leaf-line); stroke-width:.5; }
-.plate .petal { stroke:var(--petal-line); stroke-width:.45; stroke-linejoin:round; }
-.plate .ribs { fill:none; stroke:var(--petal-line); stroke-width:.4; opacity:.5; }
-.plate .disc { fill:var(--disc); }
-.plate .fl-i { fill:var(--petal-0); } .plate .fl-o { fill:var(--disc-hi); }
-.plate .bract { fill:var(--leaf); stroke:var(--leaf-line); stroke-width:.5; }
-.plate .tip { fill:var(--petal-2); stroke:var(--petal-line); stroke-width:.4; } .plate .tipline { fill:none; stroke:var(--petal-line); stroke-width:.35; opacity:.6; }
-.plate .open { transform:scale(.18); opacity:0; transition:transform .6s cubic-bezier(.2,.7,.3,1), opacity .25s; }
-.plate .bud { transition:opacity .25s; }
-.plate .done .open { transform:none; opacity:1; } .plate .done .bud { opacity:0; }
 .today-head { position: relative; isolation: isolate; display: flex; align-items: flex-start; min-height: 372px; padding: 36px 40px 76px; border-radius: 24px; overflow: hidden; color: #fff; background: linear-gradient(#17364E, #54708A 55%, #20341F 56%, #14251A); view-transition-name: today; }
 .today-head canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; opacity: 0; transition: opacity .8s; }
 .today-head canvas.ready { opacity: 1; }
@@ -426,10 +412,13 @@ button.checkbox-btn.checked { background: var(--success); border-color: var(--su
 .today-head::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(4, 18, 13, .66), rgba(4, 18, 13, .34) 34%, transparent 56%); }
 .today-head h1 { font-size: clamp(48px, 6.4vw, 92px); line-height: .88; letter-spacing: -.02em; }
 .today-head h1 span { display: block; }
+/* Only when the 3D road can't run: the same count as dots */
+.today-head .pips { display: none; position: absolute; right: 40px; bottom: 96px; gap: 10px; }
+.today-head.no-gl .pips { display: flex; }
+.pips i { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, .8); }
+.pips i.done { background: var(--sun); border-color: var(--sun); }
 .today-head .eth { margin-top: 16px; font-size: 16px; }
 .today-head .tally { display: inline-block; margin-top: 14px; padding: 6px 14px; border-radius: 10px; font-size: 15px; font-weight: 600; background: var(--sun); color: var(--sun-ink); }
-.today-head .plate { display: none; position: absolute; right: 24px; bottom: 0; height: 70%; max-width: 55%; }
-.today-head.no-gl .plate { display: block; }
 .capture-bar { display: flex; gap: 8px; }
 .content > .today-head + .capture-bar { position: relative; z-index: 2; margin: -44px 24px 0; padding: 10px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
 .capture-bar input:not([type=hidden]) { min-height: 52px; font-size: 18px; padding-inline: 16px; border: 0; background: none; }
@@ -474,10 +463,12 @@ button.checkbox-btn.checked { background: var(--success); border-color: var(--su
 .week-day { display: grid; justify-items: center; gap: 4px; padding: 16px 4px; border-radius: 14px; font-size: 14px; color: var(--muted); text-align: center; }
 .week-day.today { background: var(--surface-raised); }
 .week-day strong { font-size: 18px; font-stretch: 85%; color: var(--ink); }
-.week-day svg { width: min(96px, 100%); height: auto; }
-.plate .petal.off { fill: none; stroke: var(--field-border); stroke-width: .6; }
-.plate .disc.off { fill: none; stroke: var(--field-border); stroke-width: .6; }
-.plate .disc.off ~ circle { display: none; }
+.ridge { position: relative; height: 220px; margin-inline: 4px; }
+.ridge svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: wipe 1.3s .1s var(--ease) both; }
+.ridge .fill { fill: color-mix(in srgb, var(--sun) 16%, transparent); }
+.ridge .line { fill: none; stroke: var(--sun); stroke-width: 4; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.ridge span { position: absolute; width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 3px var(--sun); animation: land .3s calc(.2s + var(--i) * 130ms) both; }
+.ridge .full { width: 22px; height: 22px; margin: -11px; background: #FFF4D2; box-shadow: 0 0 0 4px var(--sun), 0 0 34px 8px color-mix(in srgb, var(--sun) 55%, transparent); }
 .pager { display: flex; align-items: center; gap: 4px; }
 
 /* ── Budget ─────────────────────────────────────────────────────────── */
@@ -894,10 +885,16 @@ button.usual-food::before { content: ""; }
 /* ── Motion ─────────────────────────────────────────────────────────── */
 @view-transition { navigation: auto; }
 ::view-transition-group(*) { animation-duration: .28s; animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
-::view-transition-old(root) { animation: out .12s ease-in both; }
-::view-transition-new(root) { animation: in .28s cubic-bezier(.2, .7, .2, 1) both; }
-@keyframes out { to { opacity: 0; } }
-@keyframes in { from { opacity: 0; transform: translateY(10px); } }
+::view-transition-old(root) { animation: out .16s ease-in both; }
+::view-transition-new(root) { animation: in .34s cubic-bezier(.2, .7, .2, 1) both; }
+/* The page travels the way you moved in the menu: down it, up it, along the
+   phone's tab bar, or diagonally into and out of a detail page. theme.js sets
+   data-go before the first paint. */
+[data-go="down"] { --gx: 0px; --gy: 70px; } [data-go="up"] { --gx: 0px; --gy: -70px; }
+[data-go="right"] { --gx: 90px; --gy: 0px; } [data-go="left"] { --gx: -90px; --gy: 0px; }
+[data-go="into"] { --gx: 80px; --gy: 60px; } [data-go="back"] { --gx: -80px; --gy: -60px; }
+@keyframes out { to { opacity: 0; transform: translate(calc(var(--gx, 0px) * -.5), calc(var(--gy, 0px) * -.5)); } }
+@keyframes in { from { opacity: 0; transform: translate(var(--gx, 0), var(--gy, 10px)); } }
 @keyframes up { from { transform: scaleY(0); } }
 @keyframes wipe { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -20% -20% 0); } }
 @keyframes land { from { opacity: 0; } }
@@ -906,12 +903,11 @@ button.usual-food::before { content: ""; }
 .line-chart .dot { animation: land .3s 1.1s both; }
 .yearly-bar { transform-origin: bottom; animation: up .8s var(--ease) backwards; }
 button.checkbox-btn.checked .ico { stroke-dasharray: 24; animation: tick .28s var(--ease); }
-.week-day svg { animation: rise .5s var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 
 /* ── Sign-in pages ──────────────────────────────────────────────────── */
 .auth-page { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); min-height: 100vh; background: var(--surface); }
-.auth-side { position: relative; isolation: isolate; margin: 12px 0 12px 12px; padding: 32px 36px; border-radius: 24px; overflow: hidden; background: #6B3A22 url('images/meadow-gold.webp') center / cover; color: #fff; display: flex; flex-direction: column; justify-content: space-between; }
+.auth-side { position: relative; isolation: isolate; margin: 12px 0 12px 12px; padding: 32px 36px; border-radius: 24px; overflow: hidden; background: #5A3326 url('images/road-gold.webp') center / cover; color: #fff; display: flex; flex-direction: column; justify-content: space-between; }
 .auth-side canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; opacity: 0; transition: opacity .8s; }
 .auth-side canvas.ready { opacity: 1; }
 .auth-side::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgba(28, 10, 4, .62), rgba(28, 10, 4, .22) 52%, transparent 72%); }
@@ -995,7 +991,6 @@ button.checkbox-btn.checked .ico { stroke-dasharray: 24; animation: tick .28s va
   .today-head { min-height: 440px; padding: 22px 20px 0; border-radius: 20px; }
   .today-head::before { background: linear-gradient(rgba(4, 18, 13, .62), rgba(4, 18, 13, .4) 40%, transparent 58%); }
   .today-head h1 { font-size: 58px; }
-  .today-head .plate { right: 0; height: 45%; max-width: 100%; }
   .content > .today-head + .capture-bar { margin: -44px 10px 0; padding: 6px; }
   .capture-bar button { padding-inline: 16px; }
   .meal-tiles { grid-template-columns: 1fr 1fr; }
@@ -1007,8 +1002,8 @@ button.checkbox-btn.checked .ico { stroke-dasharray: 24; animation: tick .28s va
   .habit-row .dots button, .habit-row .dots span { flex: 1; height: 20px; }
   .habit-row .habit-reminder-form { order: 6; flex: 1 1 auto; }
   .week-days { gap: 2px; }
+  .ridge { height: 150px; }
   .week-day { padding: 8px 0; }
-  .week-day svg { width: 44px; height: 44px; }
   .week-day strong { font-size: 13px; }
   .yearly-chart { gap: 2px; }
   .yearly-chart-label { font-size: 12px; overflow: hidden; }

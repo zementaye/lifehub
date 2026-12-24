@@ -27,7 +27,6 @@ from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 from werkzeug.security import generate_password_hash
 
 import ai
-import botanical
 import capture
 import exercises as exercise_library
 import config
@@ -1215,11 +1214,11 @@ def dashboard():
         for k in totals:
             totals[k] += f[k] * f["servings"]
 
-    # One flower per thing that counts towards today: every daily habit, and
+    # One stop on the road per thing that counts towards today: every daily habit, and
     # whatever is due. Weekly/monthly habits join in once they're ticked.
-    flowers = [{"key": f"habit-{hs['habit']['id']}", "done": hs["done"]} for hs in habit_status
+    stops = [{"key": f"habit-{hs['habit']['id']}", "done": hs["done"]} for hs in habit_status
                if hs["habit"]["frequency"] == "daily" or hs["done"]]
-    flowers += [{"key": f"due-{r['id']}", "done": False} for r in due_now]
+    stops += [{"key": f"due-{r['id']}", "done": False} for r in due_now]
 
     return render_template(
         "dashboard.html",
@@ -1235,9 +1234,7 @@ def dashboard():
         usual=capture.usual(user_id, _meal_now(user_id)), hour=datetime.now(scheduler.get_tz(user_id)).hour,
         totals=totals, next_up=_next_up_summary(user_id, skip_due_today=True), today=today_d,
         ethiopian=insights.ethiopian_date(today_d) if insights.show_ethiopian(user_id) else None,
-        plate=botanical.plate(flowers), flower_total=len(flowers),
-        flower_done=sum(1 for f in flowers if f["done"]),
-        flower_extra_done=sum(1 for f in flowers[botanical.MAX:] if f["done"]),
+        stops=stops, stops_done=sum(1 for s in stops if s["done"]),
     )
 
 

@@ -3,7 +3,6 @@ weekly review and search. Nothing in here writes to the database."""
 import calendar
 from datetime import date, datetime, timedelta
 
-import botanical
 import db
 import scheduler
 
@@ -187,7 +186,7 @@ def week_review(user_id: int, offset: int = 0) -> dict:
             done_total += done
             possible += len(alive)
         days.append({"date": d.isoformat(), "name": d.strftime("%a"), "num": d.day, "done": done, "total": len(alive),
-                     "future": d > today, "today": d == today, "bloom": botanical.bloom(done, len(alive))})
+                     "future": d > today, "today": d == today})
     per_habit = []
     for h in daily:
         past = [date.fromisoformat(d["date"]) for d in days if not d["future"]]

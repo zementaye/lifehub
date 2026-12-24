@@ -2,20 +2,20 @@
 {% block title %}Today | LifeHub{% endblock %}
 {% block meta_description %}What needs doing today, what is coming up, and how your month is going.{% endblock %}
 {% block content %}
-{% set left = flower_total - flower_done %}
-<header class="today-head" id="today" data-total="{{ flower_total }}" data-hidden-done="{{ flower_extra_done }}">
+{% set total = stops | length %}{% set left = total - stops_done %}
+<header class="today-head" id="today">
   <canvas aria-hidden="true"></canvas>
   <div>
     {% if me.name %}<p class="hi">Good {{ 'morning' if 4 <= hour < 12 else 'afternoon' if hour < 18 and hour >= 12 else 'evening' }}, {{ me.name }}</p>{% endif %}
     <h1><span>{{ today.strftime('%A') }}</span> <span>{{ today.day }} {{ today.strftime('%B') }}</span></h1>
     {% if ethiopian %}<p class="eth">{{ ethiopian.label }}</p>{% endif %}
     <p class="tally" id="tally" role="status">
-      {%- if not flower_total %}Nothing planned today
-      {%- elif not left %}{{ 'Done for today' if flower_total == 1 else 'All ' ~ flower_total ~ ' done' }}
-      {%- else %}{{ flower_done }} of {{ flower_total }} done{% endif -%}
+      {%- if not total %}Nothing planned today
+      {%- elif not left %}{{ 'Done for today' if total == 1 else 'All ' ~ total ~ ' done' }}
+      {%- else %}{{ stops_done }} of {{ total }} done{% endif -%}
     </p>
   </div>
-  {% if flower_total %}{% include "_plate.html" %}{% endif %}
+  <div class="pips" aria-hidden="true">{% for s in stops %}<i data-stop="{{ s.key }}" class="{{ 'done' if s.done }}"></i>{% endfor %}</div>
 </header>
 
 <form method="post" action="{{ url_for('capture_add') }}" class="capture-bar" id="quick">
@@ -44,7 +44,7 @@
 
     <section class="card" aria-labelledby="today-h">
       <div class="card-head"><h2 id="today-h">To do today</h2><a href="{{ url_for('habits') }}">Edit habits</a></div>
-      <p class="all-done" id="all-done" {{ 'hidden' if left or not flower_total }}>{{ icon('check') }}Everything for today is done</p>
+      <p class="all-done" id="all-done" {{ 'hidden' if left or not total }}>{{ icon('check') }}Everything for today is done</p>
 
       {% if due_now %}
         <p class="today-group">Due</p>
@@ -164,6 +164,6 @@
 {% if not me.name %}<div class="resume">{{ icon('sliders-horizontal') }}<div><strong>Make it yours</strong><p>Add your name, hide what you don't use, and put your cards in order.</p></div><a class="btn secondary small" href="{{ url_for('personalise') }}">Personalise</a></div>{% endif %}
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='meadow.js') }}?v={{ asset_version }}"></script>
+<script src="{{ url_for('static', filename='road.js') }}?v={{ asset_version }}"></script>
 <script src="{{ url_for('static', filename='scenes.js') }}?v={{ asset_version }}"></script>
 {% endblock %}

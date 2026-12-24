@@ -18,7 +18,7 @@
       <label><input type="radio" name="theme" value="dark"><span>{{ icon('moon', 's') }}Dark</span></label>
     </div>
     <div class="palette-picker" id="palettePicker" role="group" aria-label="Accent colour">
-      {% for pid, pname in [('amber', 'Meadow'), ('ocean', 'Ocean'), ('sunset', 'Sunset'), ('forest', 'Forest'), ('grape', 'Grape'), ('mono', 'Mono')] %}
+      {% for pid, pname in [('amber', 'Highland'), ('ocean', 'Ocean'), ('sunset', 'Sunset'), ('forest', 'Forest'), ('grape', 'Grape'), ('mono', 'Mono')] %}
         <button type="button" class="palette-swatch" data-palette="{{ pid }}"><span class="palette-dots"></span>{{ pname }}</button>
       {% endfor %}
     </div>

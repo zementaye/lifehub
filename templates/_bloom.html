@@ -1,5 +1,0 @@
-{# Petals fill round as the day's habits get done. `b` from botanical.bloom. #}
-<svg class="plate" viewBox="-28 -28 56 56" role="img" aria-label="{{ bloom_label }}">
-  {% for p in b.petals %}<g transform="rotate({{ p.a }})"><path class="petal {{ 'off' if not p.on }}" {% if p.on %}fill="var(--petal-2)"{% endif %} d="{{ p.d }}"/>{% if p.on %}<path class="ribs" d="{{ p.ribs }}"/>{% endif %}</g>{% endfor %}
-  <circle class="disc {{ 'off' if not (b.petals | selectattr('on') | list) }}" r="7"/>{% for x, y, k in b.florets %}<circle class="fl-{{ k }}" cx="{{ x }}" cy="{{ y }}" r=".72"/>{% endfor %}
-</svg>

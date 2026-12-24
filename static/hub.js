@@ -1,5 +1,5 @@
 // LifeHub interface pieces that sit on top of app.js: the command bar
-// (search + quick capture), page tabs, show/hide panels, the Today flowers,
+// (search + quick capture), page tabs, show/hide panels, the Today road,
 // and habit history dots. No libraries, no inline handlers (the CSP blocks
 // them), and every form still works as a plain POST.
 (function () {
@@ -168,22 +168,19 @@
     window.addEventListener('hashchange', () => show(start(), false));
   });
 
-  // ── Today: a flower opens for each thing done ─────────────────────────
+  // ── Today: the road lights up by one stop for each thing done ─────────
   const head = $('#today');
   if (head) {
-    window.lifehubFlower = (id, done) => {
-      const f = $('[data-flower="' + CSS.escape(id) + '"]', head);
-      if (!f) return;
-      f.classList.toggle('done', done);
-      if (window.lifehubScene) window.lifehubScene($$('.head', head).indexOf(f), done);
-      const all = $$('.head', head);
-      const total = parseInt(head.dataset.total, 10);
-      // With more items than flowers, the rest still count.
-      const n = all.filter((x) => x.classList.contains('done')).length + parseInt(head.dataset.hiddenDone, 10);
+    window.lifehubStop = (id, done) => {
+      const s = $('[data-stop="' + CSS.escape(id) + '"]', head);
+      if (!s) return;
+      s.classList.toggle('done', done);
+      const total = $$('[data-stop]', head).length, n = $$('[data-stop].done', head).length;
+      if (window.lifehubScene) window.lifehubScene(n, done);
       $('#tally').textContent = n < total ? n + ' of ' + total + ' done' : total === 1 ? 'Done for today' : 'All ' + total + ' done';
       $('#all-done').hidden = n < total;
     };
-    document.addEventListener('lifehub:tick', (e) => window.lifehubFlower(e.detail.id, e.detail.done));
+    document.addEventListener('lifehub:tick', (e) => window.lifehubStop(e.detail.id, e.detail.done));
   }
 
   // Keep the streak next to a habit honest as it's ticked.
@@ -206,7 +203,7 @@
     const paint = (on) => {
       li.classList.toggle('done', on);
       $('.checkbox-btn', li).classList.toggle('checked', on);
-      if (window.lifehubFlower) window.lifehubFlower(li.dataset.itemId, on);
+      if (window.lifehubStop) window.lifehubStop(li.dataset.itemId, on);
     };
     paint(true);
     fetch(form.action, { method: 'POST', keepalive: true, headers: { ...csrf(), 'X-Requested-With': 'XMLHttpRequest' } })

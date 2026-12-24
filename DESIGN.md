@@ -1,15 +1,20 @@
 # LifeHub design notes
 
 ## The idea
-One look tells you your day. The app is a hillside of adey abeba after the rains:
-deep green, saffron, open sky.
+One look tells you your day. The app is a road through the
+Ethiopian highlands: deep green, saffron light, red rock, open sky.
 
-**The meadow** (`static/meadow.js`) is a real-time 3D field in plain WebGL2, no
-library. On Today every habit and due task is a bud that opens when it's done,
-under the light of the current hour. On the landing page scrolling moves a whole
-day, dawn to night. It pauses off screen, lowers its own resolution on slow
-machines, holds still for reduced motion, and falls back to the drawing in
-`botanical.py` without WebGL2.
+**The road** (`static/road.js`) is a real-time 3D landscape in plain WebGL2, no
+library. On Today every habit and due task is a stop, and the road lights up as
+far as you've got, under the light of the current hour. It pauses off screen,
+lowers its own resolution on slow machines, holds still for reduced motion, and
+falls back to a row of dots without WebGL2.
+
+**Movement has direction.** On the landing page scrolling moves one day from dawn
+to night while the camera slides across, rises straight up into a map, falls
+diagonally to the cliffs and backs away; words arrive and leave the same way
+(`landing.js`, IN and OUT). The real screens then travel sideways and climb. In
+the app a page arrives from the side you moved in the menu (`theme.js`, data-go).
 
 **Colour** comes in panels. `.tone-sun` is the one number that matters most on a
 page, `.tone-deep` is what's coming or how the week went, `.tone-sky` is the body,
@@ -38,8 +43,8 @@ saved there can be undone.
 | Doherty threshold | Ticks paint at once and save after; previews in about 150 ms; self-hosted font |
 | Von Restorff | One accented button per view; today and overdue items stand out |
 | Serial position | Today is first and Menu last on the tab bar |
-| Peak-end | The whole field in flower; the week's closing question |
-| Goal gradient | "4 of 6 done", buds left to open, savings bars with a weekly amount |
+| Peak-end | The whole road lit; the week's closing question |
+| Goal gradient | "4 of 6 done", savings bars with a weekly amount |
 | Zeigarnik | "Workout in progress, continue"; overdue to-dos stay in Today |
 | Tesler's law | Quick capture works out type, date, amount and category for you |
 | Postel's law | "2.5k", "3 Oct", "tomorrow", "netflix.com" are all accepted |
@@ -58,8 +63,7 @@ saved there can be undone.
 ## Files
 - `capture.py`: plain-sentence parser. No AI call. `parse` never writes.
 - `nutrition_api.py`, `exercises.py`: food and exercise search over `reference/`.
-- `static/meadow.js`, `scenes.js`, `landing.js`: the 3D field and where it goes.
+- `static/road.js`, `scenes.js`, `landing.js`: the 3D road and where it goes.
 - `static/log.js`: Add sheet, food picker, workout helpers.
-- `botanical.py`: the flat flower for the week review and as a fallback.
 - `insights.py`: read-only calculations (money left, week review, habit
   history, Ethiopian dates, search).

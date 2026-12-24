@@ -2,7 +2,7 @@
 <html lang="en" data-lock-theme="light">
 <head>
 {% set canonical_url = request.url | replace('http://', 'https://') %}
-{% set og_image_url = url_for('static', filename='images/og-image.png', _external=True) | replace('http://', 'https://') %}
+{% set og_image_url = url_for('static', filename='images/og-image.jpg', _external=True) | replace('http://', 'https://') %}
 {% set tagline = 'Habits, money, health and documents in one private place' %}
 {% set blurb = 'LifeHub keeps your habits, budget, meals, weight, to-dos, notes, ID papers and passwords together, so one look in the morning tells you what today needs.' %}
 {% include "_head.html" %}
@@ -38,22 +38,23 @@
 
 <main id="main">
 {# One day, told by scrolling. landing.js moves the light, the camera and the
-   cards; without it the first screen still stands on its own picture. #}
+   cards, each along its own direction; without it the first screen still
+   stands on its own picture. #}
 <section class="day" id="day">
   <div class="stage">
-    <canvas aria-hidden="true"></canvas>
+    <canvas aria-hidden="true"></canvas><i class="shade l"></i><i class="shade r"></i><i class="shade b"></i>
     <div class="beat hello on">
       <h1>One look, and you know your day</h1>
-      <p class="lead">Habits, money, meals, to-dos and important papers in one private place. Each thing you finish opens a flower.</p>
+      <p class="lead">Habits, money, meals, to-dos and important papers in one private place. Each thing you finish lights the next stretch of road.</p>
       <div class="ctas">{% if g.user_id %}<a class="btn go" href="{{ url_for('dashboard') }}">Open LifeHub</a>{% else %}<a class="btn go" href="{{ url_for('register') }}">Create a free account</a>{% endif %}{% if not g.user_id %}<span>Free, no card needed</span>{% endif %}</div>
     </div>
-    <div class="beat">
+    <div class="beat b-right">
       <h2>Tick off the morning</h2>
       <div class="panel ticks">
         {% for h, at in [('Morning walk', '6 AM'), ('Read 20 minutes', '7 AM'), ('Drink 2 litres of water', '')] %}<p class="t"><i>{{ icon('check') }}</i>{{ h }}<span>{{ at }}</span></p>{% endfor %}
       </div>
     </div>
-    <div class="beat">
+    <div class="beat b-map">
       <h2>Say what lunch cost</h2>
       <div class="panel say">
         <p class="typed" aria-label="350 lunch"><span id="typed">350 lunch</span></p>
@@ -61,28 +62,35 @@
       </div>
       <div class="panel sun left"><b class="big" id="per-day">2,294</b><span>ETB a day for the rest of the month</span></div>
     </div>
-    <div class="beat">
+    <div class="beat b-low">
       <h2>Watch the line come down</h2>
       <div class="panel sky line">
         <p><b class="big" id="kg">71.2</b><span>kg, down 3.2 since September</span></p>
         <svg viewBox="0 0 400 130" aria-hidden="true"><path id="line" pathLength="1" d="M4 22 C24 6 40 12 60 20 S96 40 118 38 150 26 172 44 206 70 232 68 268 62 290 78 318 104 340 100 372 112 394 116"/></svg>
       </div>
     </div>
-    <div class="beat">
-      <h2>All six done, all six open</h2>
-      <p class="lead">Tomorrow starts with fresh buds. On Sunday you see how the whole week went.</p>
+    <div class="beat b-end">
+      <h2>The whole road, lit</h2>
+      <p class="lead">Six things done. Tomorrow starts again from the bottom of the valley.</p>
       <div class="ctas">{% if g.user_id %}<a class="btn go" href="{{ url_for('dashboard') }}">Open LifeHub</a>{% else %}<a class="btn go" href="{{ url_for('register') }}">Create a free account</a>{% endif %}</div>
     </div>
     <div class="clock" aria-hidden="true"><b id="clock">6:12</b><span class="track"><i id="track"></i></span></div>
   </div>
 </section>
 
-<section class="real">
-  <h2>This is the real screen</h2>
-  <p>What's due, what's coming up and what you can still spend, before you've finished your coffee.</p>
-  <div class="shots" id="shots">
-    <img class="desk" src="{{ url_for('static', filename='images/today-wide-light.webp') }}" width="1360" height="850" alt="The Today page with sample entries: the meadow, today's checklist and money left per day" loading="lazy">
-    <img class="phone" src="{{ url_for('static', filename='images/today-tall-dark.webp') }}" width="390" height="780" alt="The same page on a phone, in the dark theme" loading="lazy">
+<section class="real" id="real">
+  <div class="real-in">
+    <h2>These are the real screens</h2>
+    <div class="reel" id="reel" tabindex="0" role="group" aria-label="Screens from the app">
+      {% for f, w, h, name, alt in [
+        ('today-wide-light', 1360, 850, 'Today', "The Today page with sample entries: the road, today's checklist and money left per day"),
+        ('today-tall-dark', 390, 780, 'On your phone', 'The same page on a phone, in the dark theme'),
+        ('budget-wide-light', 1360, 850, 'Money', 'The Budget page: what can be spent per day, where it went and the limits left'),
+        ('add-tall-light', 390, 780, 'Add in two taps', 'The Add sheet on a phone with a food chosen and its calories'),
+        ('review-wide-dark', 1360, 850, 'Your week', 'The week in review, drawn as a ridge that climbs with habits done')] %}
+      <figure class="{{ 'tall' if h > w else 'wide' }}"><img src="{{ url_for('static', filename='images/' ~ f ~ '.webp') }}" width="{{ w }}" height="{{ h }}" alt="{{ alt }}" loading="lazy"><figcaption>{{ name }}</figcaption></figure>
+      {% endfor %}
+    </div>
   </div>
 </section>
 
@@ -118,7 +126,7 @@
 </section>
 
 <section class="end">
-  <h2>{{ 'Pick up where you left off' if g.user_id else 'Start with one habit' }}</h2>
+  <h2>{{ 'Pick up where you left off' if g.user_id else 'Set off with one habit' }}</h2>
   {% if g.user_id %}<a class="btn go" href="{{ url_for('dashboard') }}">Open LifeHub</a>{% else %}<a class="btn go" href="{{ url_for('register') }}">Create a free account</a>{% endif %}
 </section>
 </main>
@@ -127,7 +135,7 @@
   <span>© {{ current_year }} LifeHub, built by Zemen in Addis Ababa, Ethiopia</span>
   <a href="mailto:zemexasma@gmail.com">zemexasma@gmail.com</a>
 </footer>
-<script src="{{ url_for('static', filename='meadow.js') }}?v={{ asset_version }}"></script>
+<script src="{{ url_for('static', filename='road.js') }}?v={{ asset_version }}"></script>
 <script src="{{ url_for('static', filename='landing.js') }}?v={{ asset_version }}"></script>
 </body>
 </html>

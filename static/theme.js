@@ -15,3 +15,21 @@ window.LIFEHUB_APPLY_THEME = function () {
 };
 window.LIFEHUB_APPLY_THEME();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', window.LIFEHUB_APPLY_THEME);
+
+// Which way the last link moved through the app, so the page can arrive from
+// that side (see "Motion" in style.css). Falls back to a plain rise.
+(function () {
+  var key = 'lifehub-go';
+  try { var way = sessionStorage.getItem(key); if (way) { document.documentElement.dataset.go = way; sessionStorage.removeItem(key); } } catch (e) { /* storage blocked */ }
+  addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || a.target || a.origin !== location.origin || a.pathname === location.pathname) return;
+    var way = 'into', nav = a.closest('.sidebar-nav, .tabbar');
+    if (nav) {
+      var all = Array.from(nav.querySelectorAll('a, button')), on = nav.querySelector('.active'), fwd = !on || all.indexOf(a) > all.indexOf(on);
+      way = nav.className === 'tabbar' ? (fwd ? 'right' : 'left') : (fwd ? 'down' : 'up');
+    } else if (a.classList.contains('back-link') || a.classList.contains('brand')) way = 'back';
+    document.documentElement.dataset.go = way;
+    try { sessionStorage.setItem(key, way); } catch (err) { /* storage blocked */ }
+  });
+})();

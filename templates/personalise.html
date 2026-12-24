@@ -26,7 +26,7 @@
     <section class="card">
       <h2>Colour</h2>
       <p class="muted">Saved on this device as soon as you tap it.</p>
-      <div class="palette-picker" id="palettePicker" role="group" aria-label="Colour">{% for pid, pname in [('amber', 'Meadow'), ('ocean', 'Ocean'), ('sunset', 'Sunset'), ('forest', 'Forest'), ('grape', 'Grape'), ('mono', 'Mono')] %}<button type="button" class="palette-swatch" data-palette="{{ pid }}"><span class="palette-dots"></span>{{ pname }}</button>{% endfor %}</div>
+      <div class="palette-picker" id="palettePicker" role="group" aria-label="Colour">{% for pid, pname in [('amber', 'Highland'), ('ocean', 'Ocean'), ('sunset', 'Sunset'), ('forest', 'Forest'), ('grape', 'Grape'), ('mono', 'Mono')] %}<button type="button" class="palette-swatch" data-palette="{{ pid }}"><span class="palette-dots"></span>{{ pname }}</button>{% endfor %}</div>
     </section>
   </div>
   <button type="submit" class="mine-save">{{ 'Open my day' if starters else 'Save' }}</button>

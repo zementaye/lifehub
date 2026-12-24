@@ -1,5 +1,6 @@
 /* The landing page only. Tokens and base styles come from style.css. */
 .landing-page { background: #0B1713; color: #fff; overflow-x: clip; }
+.b-end h2 { font-size: clamp(56px, 9vw, 148px) !important; }
 .landing-page h2 { font-size: clamp(48px, 7.4vw, 116px); font-weight: 600; font-stretch: 75%; line-height: .9; letter-spacing: -.02em; }
 .landing-page .btn { background: var(--sun); color: var(--sun-ink); }
 .landing-page .btn:hover { background: #FFD65C; }
@@ -17,14 +18,22 @@
 
 /* ── One day ───────────────────────────────────────────────────────── */
 .day { height: 100vh; height: 100svh; }
-.js .day { height: 620vh; }
-.stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; isolation: isolate; background: #2b2a2c url('images/meadow-dawn.webp') center / cover; }
+.js .day { height: 700vh; }
+.stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; isolation: isolate; background: #2b2a2c url('images/road-dawn.webp') center / cover; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; opacity: 0; transition: opacity .6s; }
 .stage canvas.ready { opacity: 1; }
-.stage::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(6, 16, 13, .72), rgba(6, 16, 13, .42) 42%, transparent 70%); }
+/* One shade per side the words can sit on; landing.js fades between them */
+.shade { position: absolute; inset: 0; z-index: -1; opacity: 0; }
+.shade.l { background: linear-gradient(90deg, rgba(6, 16, 13, .74), rgba(6, 16, 13, .42) 42%, transparent 70%); opacity: 1; }
+.shade.r { background: linear-gradient(270deg, rgba(6, 16, 13, .72), rgba(6, 16, 13, .36) 38%, transparent 58%); }
+.shade.b { background: linear-gradient(28deg, rgba(10, 8, 10, .84), rgba(10, 8, 10, .46) 40%, transparent 64%); }
 .stage::after { content: ""; position: absolute; inset: auto 0 0; height: 22vh; z-index: -1; background: linear-gradient(transparent, #0B1713); }
-.beat { position: absolute; left: clamp(20px, 6vw, 96px); top: 50%; width: min(620px, 46vw); display: grid; gap: 28px; visibility: hidden; opacity: 0; transform: translateY(calc(-50% + var(--y, 0px))); }
+.beat { position: absolute; left: clamp(20px, 6vw, 96px); top: 50%; width: min(620px, 44vw); display: grid; gap: 28px; visibility: hidden; opacity: 0; --ty: -50%; transform: translate(var(--x, 0px), calc(var(--ty) + var(--y, 0px))) scale(var(--z, 1)); }
 .beat.on { visibility: visible; opacity: var(--o, 1); }
+.b-right, .b-map { left: auto; right: clamp(20px, 6vw, 96px); width: min(480px, 40vw); }
+.b-map { top: 15vh; --ty: 0%; }
+.b-low { top: auto; bottom: 9vh; --ty: 0%; }
+.b-end { left: 0; right: 0; top: 13vh; --ty: 0%; margin: 0 auto; width: min(900px, 90vw); justify-items: center; text-align: center; }
 .beat.hello { width: min(820px, 62vw); }
 .hello h1 { font-size: clamp(60px, 9.2vw, 152px); font-weight: 600; font-stretch: 75%; line-height: .86; letter-spacing: -.025em; }
 .beat .lead { max-width: 40ch; font-size: clamp(17px, 1.5vw, 21px); line-height: 1.5; color: #EEF4F0; }
@@ -57,24 +66,32 @@
 .clock .track { width: 132px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .34); }
 .clock .track i { display: block; height: 100%; border-radius: 2px; background: var(--sun); transform-origin: left; transform: scaleX(0); }
 
-/* ── The real screen ────────────────────────────────────────────────── */
-.real { padding: 120px clamp(20px, 6vw, 96px) 0; text-align: center; }
-.real h2 { margin-inline: auto; }
-.real > p { max-width: 46ch; margin: 24px auto 0; font-size: 19px; color: #C4D2CA; }
-.shots { position: relative; max-width: 1240px; margin: 72px auto 0; perspective: 1600px; padding-right: 7%; }
-.shots img { display: block; height: auto; box-shadow: 0 50px 120px -40px #000; }
-.shots .desk { width: 100%; border-radius: 18px; transform: rotateX(calc(var(--t, 0) * 26deg)) scale(calc(1 - var(--t, 0) * .1)); transform-origin: 50% 100%; }
-.shots .phone { position: absolute; right: 0; bottom: -9%; width: 21%; border-radius: 26px; border: 6px solid #22332C; transform: translateY(calc(var(--t, 0) * 190px)); }
+/* ── The real screens: scroll down, they travel sideways and climb ──── */
+.js .real { height: 420vh; }
+.real-in { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+.real h2 { position: absolute; left: clamp(20px, 6vw, 96px); top: 15vh; max-width: 6ch; font-size: clamp(56px, 9vw, 148px); transform: translate(calc(var(--p, 0) * -30vw), calc(var(--p, 0) * -20vh)); opacity: calc(1 - var(--p, 0) * 4); }
+.reel { display: flex; align-items: center; gap: 5vw; width: max-content; padding: 6vh 19vw 0 52vw; will-change: transform; }
+.reel figure { margin: 0; flex: none; transform: translate3d(0, calc(var(--s, 0) * 30vh), 0) rotate(calc(var(--s, 0) * -5deg)); }
+.reel img { display: block; height: auto; box-shadow: 0 50px 110px -40px #000; }
+.reel .wide img { width: min(62vw, 980px); border-radius: 18px; }
+.reel .tall img { width: auto; height: min(70vh, 640px); border-radius: 30px; border: 7px solid #22332C; }
+.reel figcaption { margin-top: 20px; font-size: clamp(26px, 2.6vw, 40px); font-weight: 600; font-stretch: 75%; }
 
 /* ── Eight tools ────────────────────────────────────────────────────── */
-.tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 6vw, 96px); align-items: center; padding: 220px clamp(20px, 6vw, 96px) 140px; }
+.tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 6vw, 96px); align-items: center; padding: 140px clamp(20px, 6vw, 96px) 140px; }
 .names { display: grid; justify-items: start; }
 .landing-page .names button { min-height: 0; padding: 4px 0; background: none; border-radius: 6px; color: #7F958A; font-size: clamp(44px, 6.2vw, 96px); font-weight: 600; font-stretch: 75%; line-height: .98; letter-spacing: -.02em; transition: color .3s, transform .45s var(--ease); }
 .landing-page .names button:hover { color: #fff; }
 .landing-page .names button[aria-selected="true"] { color: var(--sun); transform: translateX(18px); }
-.views { position: relative; display: grid; }
+.views { position: relative; display: grid; overflow: hidden; border-radius: 28px; }
 .views > div { grid-area: 1 / 1; display: grid; gap: 28px; align-content: center; visibility: hidden; opacity: 0; }
-.views > .on { visibility: visible; opacity: 1; transition: opacity .3s; }
+.views > .on { visibility: visible; opacity: 1; }
+/* Each one arrives from its own side */
+.views > .on .art { animation: arrive .6s var(--ease); }
+.views > .on > p { animation: land .5s .2s both; }
+.views > div:nth-child(8n + 1) { --fx: 0; --fy: 100%; } .views > div:nth-child(8n + 2) { --fx: 100%; --fy: 0; } .views > div:nth-child(8n + 3) { --fx: -70%; --fy: 70%; } .views > div:nth-child(8n + 4) { --fx: 0; --fy: -100%; }
+.views > div:nth-child(8n + 5) { --fx: 70%; --fy: 70%; } .views > div:nth-child(8n + 6) { --fx: -100%; --fy: 0; } .views > div:nth-child(8n + 7) { --fx: 70%; --fy: -70%; } .views > div:nth-child(8n + 8) { --fx: -70%; --fy: -70%; }
+@keyframes arrive { from { transform: translate(var(--fx), var(--fy)); } }
 .views > div > p { font-size: 20px; line-height: 1.5; max-width: 40ch; color: #DCE6E0; }
 .art { height: min(460px, 56vh); padding: 40px; border-radius: 28px; display: grid; place-content: center; background: var(--deep); overflow: hidden; }
 .on .art * { animation-play-state: running; }
@@ -143,24 +160,28 @@
 .faq-item[open] summary .ico { transform: rotate(180deg); }
 .faq-item p { padding: 0 40px 26px 0; font-size: 17px; line-height: 1.6; color: var(--ink-2); max-width: 60ch; }
 .faq-item[open] p { animation: rise .3s var(--ease); }
-.end { display: grid; justify-items: center; align-content: start; gap: 36px; min-height: 100vh; padding: 16vh 20px; text-align: center; background: linear-gradient(rgba(28, 10, 4, .58), rgba(28, 10, 4, .1) 60%), url('images/meadow-gold.webp') center / cover; }
+.end { display: grid; justify-items: center; align-content: start; gap: 36px; min-height: 100vh; padding: 16vh 20px; text-align: center; background: linear-gradient(rgba(5, 10, 18, .5), transparent 60%), url('images/road-night.webp') center / cover; }
 .end h2 { font-size: clamp(60px, 10vw, 168px); }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding: 28px clamp(20px, 6vw, 96px) 36px; color: #B6C6BD; font-size: 15px; }
 
 @media (max-width: 860px) {
   .top .wide { display: none; }
   .top .btn { min-height: 44px; }
-  .stage { background-image: url('images/meadow-dawn-tall.webp'); }
-  .stage::before { background: linear-gradient(rgba(6, 16, 13, .74), rgba(6, 16, 13, .4) 46%, transparent 68%); }
-  .beat, .beat.hello { top: 92px; right: 20px; width: auto; gap: 18px; transform: translateY(var(--y, 0px)); }
+  .stage { background-image: url('images/road-dawn-tall.webp'); }
+  .shade { background: linear-gradient(rgba(6, 16, 13, .78), rgba(6, 16, 13, .44) 46%, transparent 68%) !important; }
+  .shade.b { background: linear-gradient(0deg, rgba(10, 8, 10, .86), rgba(10, 8, 10, .5) 50%, transparent 74%) !important; }
+  .beat, .beat.hello { left: 20px; right: 20px; top: 92px; width: auto; gap: 18px; --ty: 0%; margin: 0; }
+  .beat.b-low { top: auto; bottom: 84px; }
+  .b-end .ctas { justify-content: center; }
   .hello h1 { font-size: clamp(56px, 17.5vw, 96px); }
   .hello .ctas span { display: none; }
   .beat h2 { font-size: clamp(46px, 13.5vw, 72px); }
   .panel { padding: 18px; } .panel .big { font-size: 58px; } .panel.sun { margin-top: -6px; }
   .ticks { padding: 4px 18px; } .ticks .t { min-height: 52px; font-size: 17px; }
   .clock { bottom: 20px; font-size: 32px; } .clock .track { width: 84px; }
-  .real { padding-top: 88px; } .shots { margin-top: 44px; padding-right: 0; }
-  .shots .phone { position: relative; right: auto; bottom: auto; width: 62%; margin: -14% auto 0; }
+  .real h2 { top: 84px; max-width: 8ch; }
+  .reel { gap: 9vw; padding: 16vh 12vw 0 30vw; }
+  .reel .wide img { width: 118vw; } .reel .tall img { height: 58vh; }
   .tools { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-block: 110px 90px; }
   .names { position: sticky; top: 72px; z-index: 2; display: flex; gap: 8px; overflow-x: auto; margin-inline: -20px; padding: 12px 20px; background: #0B1713; scrollbar-width: none; justify-self: stretch; }
   .landing-page .names button { flex: none; min-height: 48px; padding: 0 6px; font-size: 32px; }
@@ -173,4 +194,9 @@
 }
 @media (max-height: 700px) and (min-width: 861px) {
   .beat { gap: 18px; } .hello h1 { font-size: clamp(56px, 15vh, 120px); } .beat h2 { font-size: 64px; } .panel { padding: 16px 20px; } .panel .big { font-size: 56px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js .real { height: auto; } .real-in { position: static; height: auto; padding-block: 90px; gap: 40px; } .real h2 { position: static; margin-left: clamp(20px, 6vw, 96px); max-width: none; opacity: 1; }
+  .reel { width: auto; overflow-x: auto; padding: 0 clamp(20px, 6vw, 96px) 20px; } .reel figure { transform: none; }
 }

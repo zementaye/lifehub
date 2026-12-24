@@ -6,36 +6,45 @@
   document.documentElement.classList.add('js');
   const clamp = (v) => Math.max(0, Math.min(1, v)), mix = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t);
 
-  const day = $('#day'), beats = $$('.beat'), tall = innerWidth < 861;
-  const flowers = [
-    { x: .95, z: 1.0, h: 1.26, s: .27 }, { x: 1.72, z: .6, h: 1.5, s: .25 }, { x: .35, z: .35, h: 1.04, s: .22 },
-    { x: 2.25, z: .1, h: 1.14, s: .22 }, { x: 1.36, z: -.4, h: 1.0, s: .2 }, { x: -.45, z: -.2, h: .9, s: .18 },
-  ].map((f, i) => Object.assign(f, { seed: [.12, .43, .77, .3, .6, .9][i], open: i ? 0 : 1 }));
-  // Per beat: light, camera, how far the field is open, flowers open so far
+  const day = $('#day'), beats = $$('.beat'), tall = innerWidth < 861, shades = $$('.shade');
+  // Five views of the same road. The camera slides across to the right, rises
+  // straight up until it's a map, falls diagonally to the cliffs, then backs
+  // away until all of it is in sight. at: how much of the road is lit.
   const wide = [
-    { mood: .12, eye: [0, .95, 4.4], at: [0, 1.22, 0], fov: 36, focus: 3.5, field: .25, n: 1 },
-    { mood: .55, eye: [.35, 1.12, 3.7], at: [.35, 1.24, 0], fov: 36, focus: 3.0, field: .5, n: 3 },
-    { mood: 1.0, eye: [.1, 1.3, 4.3], at: [.2, 1.1, 0], fov: 36, focus: 3.7, field: .8, n: 4 },
-    { mood: 2.0, eye: [.55, .8, 3.9], at: [.3, 1.3, 0], fov: 36, focus: 3.1, field: 1, n: 5 },
-    { mood: 2.96, eye: [0, 1.0, 5.0], at: [.1, 1.42, 0], fov: 38, focus: 4.3, field: 1, n: 6 },
+    { mood: .1, eye: [-15, 4, 27], at: [3, 4.4, -6], fov: 42, roll: 0, shift: 0, lift: 0, go: .12, side: 0 },
+    { mood: .6, eye: [19, 7, 5], at: [-3, 2.6, -12], fov: 44, roll: -.06, shift: .36, lift: 0, go: .42, side: 1 },
+    { mood: 1.05, eye: [0, 46, -20], at: [0, 0, -22], fov: 46, roll: .02, shift: .32, lift: 0, go: .58, side: 1 },
+    { mood: 2, eye: [15, 15, -12], at: [-4, 9.5, -44], fov: 46, roll: .09, shift: -.14, lift: .1, go: .74, side: 2 },
+    { mood: 2.97, eye: [4, 24, 20], at: [1, 8, -28], fov: 50, roll: 0, shift: 0, lift: .5, go: .97, side: 3 },
   ];
-  const keys = tall ? wide.map((k, i) => Object.assign({}, k, { eye: [1.15 + (i % 2) * .12, k.eye[1], k.eye[2] + .5], at: [1.15, k.at[1] + .52, 0], focus: k.focus + .5, fov: 47 })) : wide;
-  const m = window.Meadow && Meadow($('.stage canvas'), { flowers, mood: .12, field: .25, count: 230, cam: { eye: keys[0].eye.slice(), at: keys[0].at.slice(), fov: keys[0].fov, focus: keys[0].focus, ap: 1.3 } });
+  const small = [
+    { eye: [-15, 5, 27], at: [0, 3.2, -4], fov: 62, lift: .3 }, { eye: [15, 9, 11], at: [-1, 2.6, -10], fov: 62, shift: 0, lift: .36 },
+    { eye: [0, 54, -16], at: [0, 0, -18], fov: 58, shift: 0, lift: .3 }, { eye: [11, 17, -2], at: [-1, 8.6, -40], fov: 62, shift: 0, lift: -.34 }, { eye: [2, 28, 24], at: [0, 8, -26], fov: 60, lift: .34 },
+  ];
+  const keys = tall ? wide.map((k, i) => Object.assign({}, k, small[i])) : wide;
+  const STOPS = [.12, .26, .42, .58, .74, .92];
+  // Which way the words leave and arrive, in step with the camera: x, y, scale
+  const OUT = [[-1, 0, 0], [0, 1, 0], [.8, -.8, 0], [0, 0, -.35], [0, 0, 0]], IN = [[0, 0, 0], [1, 0, 0], [0, -1, 0], [-.8, .8, 0], [0, 0, .5]];
+  const m = window.Road && Road($('.stage canvas'), { stops: STOPS, to: .97, lit: 1, mood: .1, cam: Object.assign({}, keys[0], { eye: keys[0].eye.slice(), at: keys[0].at.slice() }) });
 
   const clock = $('#clock'), track = $('#track'), typed = $('#typed'), got = $('.got'), perDay = $('#per-day'), kg = $('#kg'), line = $('#line'), ticks = $$('.ticks .t');
   const hours = [6.2, 7.5, 12.6, 18.2, 21.5], words = typed.textContent;
-  let target = 0, p = -1, mx = 0, my = 0;
+  let target = 0, p = -1, mx = 0, shift = 0, nudge = 0;
   const N = beats.length - 1;
 
   function show(v) {
     // Hold on each beat, travel between them
     const s = v * N, i = Math.min(N - 1, Math.floor(s)), f = s - i, t = ease(clamp((f - .3) / .55)), a = keys[i], b = keys[i + 1];
     beats.forEach((el, k) => {
-      const d = s - k, o = k === 0 ? 1 - clamp((d - .3) / .2) : k === N ? clamp((d + .32) / .2) : Math.min(clamp((d + .34) / .2), 1 - clamp((d - .42) / .16));
+      const d = s - k, gone = k === N ? 0 : clamp((d - (k ? .42 : .3)) / .2), come = k === 0 ? 1 : clamp((d + .34) / .22), o = Math.min(come, 1 - gone);
+      const w = d < 0 ? IN[k] : OUT[k], far = calm ? 0 : d < 0 ? Math.pow(1 - come, 2) : gone * gone;
       el.classList.toggle('on', o > .01);
       el.style.setProperty('--o', o.toFixed(3));
-      el.style.setProperty('--y', calm ? '0px' : ((d < 0 ? 1 : -1) * (1 - o) * 46).toFixed(1) + 'px');
+      el.style.setProperty('--x', (w[0] * far * innerWidth * .5).toFixed(1) + 'px');
+      el.style.setProperty('--y', (w[1] * far * innerHeight * .55).toFixed(1) + 'px');
+      el.style.setProperty('--z', (1 + w[2] * far).toFixed(3));
     });
+    shades.forEach((el, k) => { el.style.opacity = ((a.side === k ? 1 - t : 0) + (b.side === k ? t : 0)).toFixed(3); });
     const h = mix(hours[i], hours[i + 1], t);
     clock.textContent = Math.floor(h) + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0');
     track.style.transform = 'scaleX(' + v + ')';
@@ -45,19 +54,29 @@
     perDay.textContent = Math.round(mix(2337, 2294, clamp((s - 1.94) / .06))).toLocaleString('en-US');
     const l = clamp((s - 2.66) / .34); line.style.setProperty('--p', l); kg.textContent = mix(74.4, 71.2, l).toFixed(1);
     if (!m) return;
-    m.mood = mix(a.mood, b.mood, t); m.field = mix(a.field, b.field, t);
-    const c = m.cam;
+    m.mood = mix(a.mood, b.mood, t);
+    const c = m.cam, arc = Math.sin(t * Math.PI);
     for (let k = 0; k < 3; k++) { c.eye[k] = mix(a.eye[k], b.eye[k], t); c.at[k] = mix(a.at[k], b.at[k], t); }
-    c.fov = mix(a.fov, b.fov, t); c.focus = mix(a.focus, b.focus, t);
-    const n = Math.max(1, s < .8 ? 1 : s < 1.6 ? 1 + ticks.filter((x) => x.classList.contains('yes')).length : s < 1.93 ? 4 : s < 3.2 ? 5 : 6);
-    flowers.forEach((_, k) => m.open(k, k < n ? 1 : 0));
+    // Lean into each move, the way anything that flies does
+    c.eye[1] += arc * [3, 0, 4, 6][i]; c.roll = mix(a.roll, b.roll, t) + (calm ? 0 : arc * [-.10, 0, .16, 0][i]);
+    c.fov = mix(a.fov, b.fov, t); shift = mix(a.shift, b.shift, t); c.lift = mix(a.lift, b.lift, t); c.shift = shift + nudge;
+    // The road lights up with what's on the card
+    let go = i === 0 && s < .7 ? mix(.02, .12, clamp(s / .1 + .8)) : mix(a.go, b.go, clamp((f - .62) / .38));
+    if (s >= .7 && s < 1.5) go = [.12, .26, .34, .42][ticks.filter((x) => x.classList.contains('yes')).length];
+    m.reach(go);
   }
+  const real = $('#real'), reel = $('#reel'), shots = $$('.reel figure');
   function read() {
     const r = day.getBoundingClientRect(), room = r.height - innerHeight;
     target = room > 0 ? clamp(-r.top / room) : 0;
     $('#top').classList.toggle('solid', r.bottom < 80);
-    const sh = $('#shots').getBoundingClientRect();
-    $('#shots').style.setProperty('--t', calm ? 0 : clamp((sh.top - innerHeight * .12) / (innerHeight * .8)).toFixed(3));
+    if (!calm) {
+      // Scrolling down moves the screens sideways, each climbing as it crosses
+      const q = real.getBoundingClientRect(), v = clamp(-q.top / Math.max(1, q.height - innerHeight));
+      real.style.setProperty('--p', v.toFixed(4));
+      reel.style.transform = 'translate3d(' + (-v * (reel.scrollWidth - innerWidth)).toFixed(1) + 'px,0,0)';
+      if (q.top < innerHeight && q.bottom > 0) shots.forEach((el) => { const x = el.getBoundingClientRect(); el.style.setProperty('--s', Math.max(-1, Math.min(1, (x.left + x.width / 2) / innerWidth - .5)).toFixed(3)); });
+    }
     if (!run) step();
   }
   // Follow the scroll with a little weight, then stop until it moves again
@@ -72,9 +91,8 @@
     if (p !== target) run = requestAnimationFrame(step); else before = 0;
   }
   if (m && !calm && matchMedia('(hover: hover)').matches) {
-    addEventListener('pointermove', (e) => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; }, { passive: true });
-    let x = 0, y = 0;
-    m.step = (dt) => { const k = 1 - Math.exp(-dt * 2); x += (mx - x) * k; y += (my - y) * k; m.cam.shift = x * .035; m.wind = 1 + Math.min(1.2, Math.abs(mx - x) * 2.5); };
+    addEventListener('pointermove', (e) => { mx = e.clientX / innerWidth - .5; }, { passive: true });
+    m.step = (dt) => { nudge += (mx * -.05 - nudge) * (1 - Math.exp(-dt * 2)); m.cam.shift = shift + nudge; };
   }
   addEventListener('scroll', read, { passive: true }); addEventListener('resize', read);
   read();

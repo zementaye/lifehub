@@ -16,14 +16,20 @@
 <section class="card tone-deep" aria-labelledby="rv-h">
   <div class="card-head"><h2 id="rv-h">{% if week.habit_rate is none %}Habits{% elif week.habit_rate == 100 %}Every habit, every day{% else %}{{ week.habit_done }} of {{ week.habit_possible }} daily habits done{% endif %}</h2><a href="{{ url_for('habits') }}">Habits</a></div>
   {% if week.habit_rate is none %}
-    <p class="muted">No daily habits this week. Add one and each day here opens a flower as you do them.</p>
+    <p class="muted">No daily habits this week. Add one and this turns into a ridge that climbs with every day you keep them up.</p>
   {% else %}
+    {# The week drawn as a ridge: the more of the day's habits, the higher it climbs #}
+    {% set ns = namespace(d='', px=0, py=0, area='') %}{% set lived = week.days | rejectattr('future') | list %}
+    {% for d in lived %}{% set x = loop.index0 * 100 / 7 + 50 / 7 %}{% set y = 92 - 76 * (d.done / d.total if d.total else 0) %}
+      {% if loop.first %}{% set ns.d = 'M' ~ x | round(2) ~ ',' ~ y | round(2) %}{% else %}{% set m = (ns.px + x) / 2 %}{% set ns.d = ns.d ~ 'C' ~ m | round(2) ~ ',' ~ ns.py | round(2) ~ ' ' ~ m | round(2) ~ ',' ~ y | round(2) ~ ' ' ~ x | round(2) ~ ',' ~ y | round(2) %}{% endif %}
+      {% set ns.px = x %}{% set ns.py = y %}{% endfor %}
+    <div class="ridge" aria-hidden="true">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="fill" d="{{ ns.d }}L{{ ns.px | round(2) }},100L{{ (50 / 7) | round(2) }},100Z"/><path class="line" d="{{ ns.d }}"/></svg>
+      {% for d in week.days %}{% if not d.future %}<span class="{{ 'full' if d.total and d.done >= d.total }}" style="left:{{ (loop.index0 * 100 / 7 + 50 / 7) | round(2) }}%;top:{{ (92 - 76 * (d.done / d.total if d.total else 0)) | round(2) }}%;--i:{{ loop.index0 }}"></span>{% endif %}{% endfor %}
+    </div>
     <div class="week-days">
       {% for d in week.days %}
-        <div class="week-day {{ 'today' if d.today }}" style="--i:{{ loop.index0 }}">
-          {% set b = d.bloom %}{% set bloom_label = d.name ~ ": " ~ d.done ~ " of " ~ d.total %}{% include "_bloom.html" %}
-          <strong>{% if d.future %}&nbsp;{% else %}{{ d.done }} of {{ d.total }}{% endif %}</strong><span>{{ d.name }}</span>
-        </div>
+        <div class="week-day {{ 'today' if d.today }}"><strong>{% if d.future %}&nbsp;{% else %}{{ d.done }} of {{ d.total }}{% endif %}</strong><span>{{ d.name }}</span></div>
       {% endfor %}
     </div>
     <ul class="plain-list">

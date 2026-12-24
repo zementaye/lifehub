@@ -9,7 +9,7 @@
 <body class="auth-page">
 <div class="auth-side">
   <a href="{{ url_for('home') }}" class="brand">{% include "_brand_mark.html" %}LifeHub</a>
-  <canvas aria-hidden="true" data-field="{% block field %}1{% endblock %}"></canvas>
+  <canvas aria-hidden="true" data-lit="{% block lit %}1{% endblock %}"></canvas>
   <p class="say">{% block say %}Your day, in one place{% endblock %}</p>
 </div>
 <main class="auth-wrap">
@@ -21,7 +21,7 @@
   {% block form %}{% endblock %}
   <div class="auth-links">{% block links %}{% endblock %}</div>
 </main>
-<script src="{{ url_for('static', filename='meadow.js') }}?v={{ asset_version }}"></script>
+<script src="{{ url_for('static', filename='road.js') }}?v={{ asset_version }}"></script>
 <script src="{{ url_for('static', filename='scenes.js') }}?v={{ asset_version }}"></script>
 <script nonce="{{ csp_nonce() }}">
   (function () {
