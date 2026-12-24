@@ -1,9 +1,9 @@
 """Read-only calculations behind the Today page, the habit history dots, the
 weekly review and search. Nothing in here writes to the database."""
 import calendar
-import math
 from datetime import date, datetime, timedelta
 
+import botanical
 import db
 import scheduler
 
@@ -28,46 +28,6 @@ def show_ethiopian(user_id: int) -> bool:
     if saved in ("0", "1"):
         return saved == "1"
     return str(scheduler.get_tz(user_id)) == "Africa/Addis_Ababa"
-
-
-# ── The hill scene on the Today page ─────────────────────────────────────
-def _hill(x: float) -> float:
-    """Height of the front hill (percent from the top) at x percent across."""
-    return 80 - 9 * math.sin((x - 8) / 100 * math.pi * 1.15) - 2.5 * math.sin(x / 100 * math.pi * 3.1)
-
-
-def hill_path(f, step=4) -> str:
-    pts = " ".join(f"{x},{f(x):.2f}" for x in range(0, 101, step))
-    return f"M0,100 L{pts} L100,100 Z"
-
-
-FRONT_HILL = hill_path(_hill)
-MID_HILL = hill_path(lambda x: 74 - 10 * math.sin((x + 30) / 100 * math.pi * 1.5) + 2 * math.sin(x / 9))
-BACK_HILL = hill_path(lambda x: 62 - 11 * math.sin((x - 38) / 100 * math.pi * 1.25) - 3 * math.sin(x / 11))
-_SLOTS = [58, 74, 90, 66, 82, 50, 97, 42, 62, 78, 34, 86, 70, 54, 94, 46, 26, 38]
-
-
-def flower_spots(items: list) -> list:
-    """Gives each of today's items a fixed place on the front hill."""
-    out = []
-    for i, item in enumerate(items[:len(_SLOTS)]):
-        x = _SLOTS[i]
-        out.append({**item, "x": x, "y": round(_hill(x) + 1.5, 1), "s": [1, .84, 1.12, .92][i % 4]})
-    return out
-
-
-def day_phase(hour: float) -> str:
-    if 5.5 <= hour < 8:
-        return "dawn"
-    if 8 <= hour < 16.5:
-        return "day"
-    if 16.5 <= hour < 19:
-        return "dusk"
-    return "night"
-
-
-def local_now(user_id: int) -> datetime:
-    return datetime.now(scheduler.get_tz(user_id))
 
 
 # ── Habits ───────────────────────────────────────────────────────────────
@@ -227,7 +187,7 @@ def week_review(user_id: int, offset: int = 0) -> dict:
             done_total += done
             possible += len(alive)
         days.append({"date": d.isoformat(), "name": d.strftime("%a"), "num": d.day, "done": done, "total": len(alive),
-                     "future": d > today, "today": d == today, "full": bool(alive) and done == len(alive)})
+                     "future": d > today, "today": d == today, "bloom": botanical.bloom(done, len(alive))})
     per_habit = []
     for h in daily:
         past = [date.fromisoformat(d["date"]) for d in days if not d["future"]]

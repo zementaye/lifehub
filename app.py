@@ -27,6 +27,7 @@ from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 from werkzeug.security import generate_password_hash
 
 import ai
+import botanical
 import capture
 import common_exercises
 import config
@@ -475,12 +476,12 @@ def inject_csp_nonce():
 
 
 @app.context_processor
-def inject_scene():
-    """The hill paths for the sign-in and landing pages, and the person's own
-    date for the scripts (the browser's clock may be in another timezone)."""
+def inject_today():
+    """The person's own date for the scripts (the browser's clock may be in
+    another timezone), and the drawing for the sign-in and landing pages."""
     today = scheduler.today_local(g.user_id) if g.get("user_id") else date.today()
-    return {"hills": (insights.BACK_HILL, insights.MID_HILL, insights.FRONT_HILL), "app_today": today.isoformat(),
-            "scene_flowers": insights.flower_spots([{"key": None, "done": True}] * 9)}
+    return {"app_today": today.isoformat(),
+            "public_plate": lambda done=True: botanical.plate([{"key": None, "done": done}] * 9)}
 
 
 @app.context_processor
@@ -1220,8 +1221,6 @@ def dashboard():
     flowers = [{"key": f"habit-{hs['habit']['id']}", "done": hs["done"]} for hs in habit_status
                if hs["habit"]["frequency"] == "daily" or hs["done"]]
     flowers += [{"key": f"due-{r['id']}", "done": False} for r in due_now]
-    now = insights.local_now(user_id)
-    hour = now.hour + now.minute / 60
 
     return render_template(
         "dashboard.html",
@@ -1236,9 +1235,9 @@ def dashboard():
         goal_calories=_goal_calories(user_id),
         totals=totals, next_up=_next_up_summary(user_id, skip_due_today=True), today=today_d,
         ethiopian=insights.ethiopian_date(today_d) if insights.show_ethiopian(user_id) else None,
-        flowers=insights.flower_spots(flowers), flower_total=len(flowers),
+        plate=botanical.plate(flowers), flower_total=len(flowers),
         flower_done=sum(1 for f in flowers if f["done"]),
-        phase=insights.day_phase(hour), hour=round(hour, 2),
+        flower_extra_done=sum(1 for f in flowers[botanical.MAX:] if f["done"]),
     )
 
 

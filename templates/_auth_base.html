@@ -7,11 +7,9 @@
 <meta name="robots" content="noindex, nofollow">
 </head>
 <body class="auth-page">
-<div class="scene auth-scene" data-phase="{% block phase %}day{% endblock %}">
-  <a href="{{ url_for('home') }}" class="brand" style="margin-top:24px">{% include "_brand_mark.html" %}LifeHub</a>
-  <div class="disc" style="left:72%;top:34%"></div>
-  {% include "_hills.html" %}
-  {% block flowers %}{% for f in scene_flowers %}{% include "_flower.html" %}{% endfor %}{% endblock %}
+<div class="auth-side">
+  <a href="{{ url_for('home') }}" class="brand">{% include "_brand_mark.html" %}LifeHub</a>
+  {% block plate %}{% set plate = public_plate() %}{% include "_plate.html" %}{% endblock %}
 </div>
 <main class="auth-wrap">
   <h1>{% block heading %}{% endblock %}</h1>

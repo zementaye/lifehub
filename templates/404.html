@@ -1,7 +1,6 @@
 {% extends "_auth_base.html" %}
 {% block title %}Page not found | LifeHub{% endblock %}
-{% block phase %}night{% endblock %}
 {% block heading %}This page is not here{% endblock %}
 {% block intro %}<p class="muted">The link may be old, or the page has moved.</p>{% endblock %}
 {% block links %}<div class="page-actions" style="margin-top:20px">{% if g.user_id %}<a class="btn" href="{{ url_for('dashboard') }}">Go to Today</a>{% else %}<a class="btn" href="{{ url_for('login') }}">Log in</a>{% endif %}<a class="btn secondary" href="{{ url_for('home') }}">Home page</a></div>{% endblock %}
-{% block flowers %}{% for f in scene_flowers %}{% set f = {"x": f.x, "y": f.y, "s": f.s, "done": false, "key": none} %}{% include "_flower.html" %}{% endfor %}{% endblock %}
+{% block plate %}{% set plate = public_plate(false) %}{% include "_plate.html" %}{% endblock %}

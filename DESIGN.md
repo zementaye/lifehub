@@ -1,11 +1,18 @@
 # LifeHub design notes
 
 ## The idea
-One look tells you your day. The Today page opens on a hill with the sun where
-it really is, and each thing you finish turns a bud into an adey abeba. That
-scene is the only richly coloured thing in the app. Everything else is neutral
-surfaces, one accent, and data colours that mean the same thing everywhere:
-money amber, body blue, done green, late red, saved things violet.
+One look tells you your day. Character: composed, botanical, exact. Its world is
+the field notebook: a drawn plant on plain paper, and quiet type around it.
+
+The adey abeba on Today is the only richly coloured thing in the app. Each habit
+or due task is a bud, and it opens when that thing is done. It is a drawing, not
+a cartoon: ribbed and notched petals, a disc of florets, thin stems, toothed
+leaves, muted greens. No faces, no sun, no hills, no bounce.
+
+Everything else stays neutral. Buttons are ink on light and off-white on dark.
+Weights are 400 and 500. Corners are 10px on cards and 6px on controls. Data
+colours are toned down and mean the same thing everywhere: money ochre, body
+slate blue, done green, late red, saved things violet.
 
 ## The 15 rules and where they live
 | Rule | In LifeHub |
@@ -19,8 +26,8 @@ money amber, body blue, done green, late red, saved things violet.
 | Doherty threshold | Ticks paint at once and save after; previews in about 150 ms; self-hosted font |
 | Von Restorff | One accented button per view; today and overdue items stand out |
 | Serial position | Today is first and Menu last on the tab bar |
-| Peak-end | The hill in full flower; the week's closing question |
-| Goal gradient | "4 of 6 done, 2 to go", savings bars with a weekly amount |
+| Peak-end | Every flower open; the week's closing question |
+| Goal gradient | "4 of 6 done", buds left to open, savings bars with a weekly amount |
 | Zeigarnik | "Workout in progress, continue"; overdue to-dos stay in Today |
 | Tesler's law | Quick capture works out type, date, amount and category for you |
 | Postel's law | "2.5k", "3 Oct", "tomorrow", "netflix.com" are all accepted |
@@ -38,5 +45,6 @@ money amber, body blue, done green, late red, saved things violet.
 
 ## Files
 - `capture.py`: plain-sentence parser. No AI call. `parse` never writes.
+- `botanical.py`: draws the flower as SVG paths from a fixed seed.
 - `insights.py`: read-only calculations (money left, week review, habit
   history, Ethiopian dates, search).

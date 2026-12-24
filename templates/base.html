@@ -19,8 +19,8 @@
   <a href="{{ url_for('dashboard') }}" class="brand">{% include "_brand_mark.html" %}LifeHub</a>
   <div class="sidebar-head sidebar-close"><span>Menu</span><button type="button" class="btn-icon" id="sidebarClose" aria-label="Close menu">{{ icon('x') }}</button></div>
   <nav class="sidebar-nav">
-    {{ nav('dashboard', 'sunrise', 'Today') }}
-    {{ nav('review', 'flower-2', 'Week in review') }}
+    {{ nav('dashboard', 'house', 'Today') }}
+    {{ nav('review', 'chart-column', 'Week in review') }}
     <div class="sidebar-group-label">Plan</div>
     {{ nav('calendar_view', 'calendar-days', 'Calendar') }}
     {{ nav('reminders', 'circle-check', 'To do') }}
@@ -69,7 +69,7 @@
 </div>
 
 <nav class="tabbar" aria-label="Main">
-  <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint == 'dashboard' }}">{{ icon('sunrise') }}Today</a>
+  <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint == 'dashboard' }}">{{ icon('house') }}Today</a>
   <a href="{{ url_for('calendar_view') }}" class="{{ 'active' if request.endpoint == 'calendar_view' }}">{{ icon('calendar-days') }}Calendar</a>
   <button type="button" class="tab-add" data-cmd="add" aria-label="Add something">{{ icon('plus') }}</button>
   <a href="{{ url_for('budget') }}" class="{{ 'active' if request.endpoint == 'budget' }}">{{ icon('wallet') }}Budget</a>
@@ -89,9 +89,9 @@
   </div>
 </div>
 {% set cmd_pages = [
-  ('dashboard', 'sunrise', 'Today', 'dashboard home'), ('calendar_view', 'calendar-days', 'Calendar', 'month dates'),
+  ('dashboard', 'house', 'Today', 'dashboard home'), ('calendar_view', 'calendar-days', 'Calendar', 'month dates'),
   ('reminders', 'circle-check', 'To do', 'tasks reminders todo'), ('habits', 'repeat', 'Habits', 'streak routine'),
-  ('budget', 'wallet', 'Budget', 'money spend expense income savings recurring'), ('review', 'flower-2', 'Week in review', 'weekly summary'),
+  ('budget', 'wallet', 'Budget', 'money spend expense income savings recurring'), ('review', 'chart-column', 'Week in review', 'weekly summary'),
   ('notes', 'notebook-pen', 'Notes', 'voice photo'), ('nutrition', 'utensils', 'Nutrition', 'food meals calories'),
   ('workouts_page', 'dumbbell', 'Workouts', 'gym lift exercise'), ('health', 'heart-pulse', 'Health', 'weight bmi body activity'),
   ('vault', 'id-card', 'ID vault', 'documents passport licence license'), ('passwords', 'key-round', 'Passwords', 'login'),

@@ -1,5 +1,5 @@
 // LifeHub interface pieces that sit on top of app.js: the command bar
-// (search + quick capture), page tabs, show/hide panels, the Today scene,
+// (search + quick capture), page tabs, show/hide panels, the Today flowers,
 // and habit history dots. No libraries, no inline handlers (the CSP blocks
 // them), and every form still works as a plain POST.
 (function () {
@@ -156,46 +156,19 @@
     window.addEventListener('hashchange', () => show(start(), false));
   });
 
-  // ── Today: the hill, the sun and one flower per thing done ────────────
-  const scene = $('#scene');
-  if (scene) {
-    const tally = $('#tally');
-    const say = (done, total) => {
-      const left = total - done;
-      if (!total) return 'Nothing planned. Add a habit and it gets a flower here';
-      if (!left) return total === 1 ? 'Done for today' : 'All ' + total + ' done. The hill is in flower';
-      if (!done) return total + (total === 1 ? ' thing' : ' things') + ' to do today';
-      return done + ' of ' + total + ' done, ' + left + ' to go';
-    };
-    const place = () => {
-      const disc = $('.disc', scene);
-      const h = parseFloat(scene.dataset.hour) + (performance.now() / 3600000);
-      const hour = h % 24;
-      const night = hour < 5.5 || hour >= 19;
-      // Addis sits near the equator: about 6:20 to 18:20, all year.
-      const t = night ? (((hour - 19 + 24) % 24) / 10.5) : Math.min(Math.max((hour - 5.5) / 13.5, 0), 1);
-      const phone = scene.clientWidth < 600;
-      const from = phone ? 60 : 44;
-      disc.style.left = from + t * (94 - from) + '%';
-      disc.style.top = (phone ? 58 : 66) - Math.sin(t * Math.PI) * (phone ? 20 : 46) + '%';
-      scene.dataset.phase = night ? 'night' : hour < 8 ? 'dawn' : hour < 16.5 ? 'day' : 'dusk';
-    };
-    place();
-    window.addEventListener('resize', place);
-    setInterval(place, 60000);
-
+  // ── Today: a flower opens for each thing done ─────────────────────────
+  const head = $('#today');
+  if (head) {
     window.lifehubFlower = (id, done) => {
-      const f = $('[data-flower="' + CSS.escape(id) + '"]', scene);
+      const f = $('[data-flower="' + CSS.escape(id) + '"]', head);
       if (!f) return;
       f.classList.toggle('done', done);
-      const all = $$('.flower', scene);
-      const n = all.filter((x) => x.classList.contains('done')).length;
-      const total = Math.max(parseInt(scene.dataset.total, 10), all.length);
-      // More items than places on the hill: count the ones without a flower too.
-      const hidden = total - all.length;
-      tally.textContent = say(n + Math.min(hidden, parseInt(scene.dataset.hiddenDone, 10) || 0), total);
-      const wrap = $('#all-done');
-      if (wrap) wrap.hidden = n < all.length || !all.length;
+      const all = $$('.head', head);
+      const total = parseInt(head.dataset.total, 10);
+      // With more items than flowers, the rest still count.
+      const n = all.filter((x) => x.classList.contains('done')).length + parseInt(head.dataset.hiddenDone, 10);
+      $('#tally').textContent = n < total ? n + ' of ' + total + ' done' : total === 1 ? 'Done for today' : 'All ' + total + ' done';
+      $('#all-done').hidden = n < total;
     };
     document.addEventListener('lifehub:tick', (e) => window.lifehubFlower(e.detail.id, e.detail.done));
   }
@@ -219,7 +192,6 @@
     if (li.classList.contains('done')) return;
     const paint = (on) => {
       li.classList.toggle('done', on);
-      li.classList.toggle('pop', on);
       $('.checkbox-btn', li).classList.toggle('checked', on);
       if (window.lifehubFlower) window.lifehubFlower(li.dataset.itemId, on);
     };

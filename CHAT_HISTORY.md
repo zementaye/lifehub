@@ -1473,3 +1473,8 @@ Changed files: `templates/home.html`, `CHAT_HISTORY.md`.
 - Bugs fixed: the CSP was blocking nine inline handlers (budget month/year pickers, nutrition date, custom food picker, conditional fields on habits and budget); some pages used the server's date instead of the user's timezone; /admin crashed on local sqlite; saved sites without https:// opened inside LifeHub; the JSON backup left out notes, to-dos and workout sets.
 - Font, icons and Chart.js are served from `static/`, so the CSP no longer allows outside hosts for them.
 - Checked: 81 browser checks over every feature, all pages at phone width, light and dark, contrast for all six colours. Not tested: live AI replies, Telegram, email, Turso and B2, which need real keys.
+
+## 2026-12-24 — Calmer, more grown-up look
+- Feedback: the first redesign felt childish. The hill, sun and cartoon flowers are replaced by a botanical drawing of the adey abeba (`botanical.py`, `templates/_plate.html`). It still opens one flower per thing done.
+- Lighter type at normal width, ink buttons instead of yellow, toned-down colours, smaller corners, square checkboxes, no strikethrough or bounce. Sign-in is a split page, and the landing page shows the real Today page.
+- Removed `templates/_hills.html` and `templates/_flower.html`. No feature changed.

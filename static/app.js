@@ -186,7 +186,6 @@ window.LIFEHUB_CSRF_TOKEN = (function () {
 
     function paint(done) {
       li.classList.toggle('done', done);
-      li.classList.toggle('pop', done);
       btn.classList.toggle('checked', done);
       btn.setAttribute('aria-label', done ? 'Mark not done' : 'Mark done');
       document.dispatchEvent(new CustomEvent('lifehub:tick', { detail: { id: itemId, done, li } }));

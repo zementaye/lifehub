@@ -1,0 +1,19 @@
+{# The adey abeba drawing. `plate` comes from botanical.py. A head with a key
+   opens and closes with that item on Today (see hub.js). Decorative. #}
+<svg class="plate {{ plate_class }}" viewBox="{{ plate.x }} 0 {{ plate.w }} {{ plate.h }}" preserveAspectRatio="xMaxYMax meet" style="aspect-ratio:{{ plate.w }}/{{ plate.h }}" aria-hidden="true">
+  <defs>
+    <linearGradient id="pt-f" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="var(--petal-1)"/><stop offset=".55" stop-color="var(--petal-2)"/><stop offset="1" stop-color="var(--petal-3)"/></linearGradient>
+    <linearGradient id="pt-b" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="var(--petal-0)"/><stop offset="1" stop-color="var(--petal-2)"/></linearGradient>
+  </defs>
+  {% for s in plate.stems %}<path class="stem" d="{{ s.d }}" stroke-width="{{ s.w }}"/>{% endfor %}
+  {% for l in plate.leaves %}<g transform="translate({{ l.x }} {{ l.y }}) rotate({{ l.a }})"><path class="leaf" d="{{ l.d }}"/><path class="rib" d="{{ l.rib }}"/></g>{% endfor %}
+  {% for h in plate.heads %}
+    <g class="head {{ 'done' if h.done }}" {% if h.key %}data-flower="{{ h.key }}"{% endif %} transform="translate({{ h.x }} {{ h.y }}) rotate({{ h.turn }}) scale({{ h.s }})">
+      <g class="bud"><path class="tip" d="M-3.4,-8C-3,-15 -1.2,-18 0,-19 1.2,-18 3,-15 3.4,-8Z"/><path class="tipline" d="M0,-18.5V-8M-1.6,-16.5L-1.8,-8M1.6,-16.5L1.8,-8"/><path class="bract" d="M0,1C-5,0 -5.6,-5 -4.6,-11 -3,-9 -1.4,-9 0,-12.5 1.4,-9 3,-9 4.6,-11 5.6,-5 5,0 0,1Z"/><path class="rib" d="M0,0V-10M-1.5,0C-3.4,-3 -3.6,-6 -3.4,-9M1.5,0C3.4,-3 3.6,-6 3.4,-9"/></g>
+      <g class="open"><g transform="scale(1 {{ h.face }})">
+        {% for p in h.petals %}<g transform="rotate({{ p.a }})"><path class="petal" fill="url(#pt-{{ 'b' if p.back else 'f' }})" d="{{ p.d }}"/><path class="ribs" d="{{ p.ribs }}"/></g>{% endfor %}
+        <circle class="disc" r="7"/>{% for x, y, k in h.florets %}<circle class="fl-{{ k }}" cx="{{ x }}" cy="{{ y }}" r=".72"/>{% endfor %}
+      </g></g>
+    </g>
+  {% endfor %}
+</svg>

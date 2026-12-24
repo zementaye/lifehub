@@ -9,7 +9,7 @@
 <title>LifeHub | {{ tagline }}</title>
 <meta name="description" content="{{ blurb }}">
 <link rel="canonical" href="{{ canonical_url }}">
-<meta name="theme-color" content="#CBE1E7">
+<meta name="theme-color" content="#FFFFFF">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="LifeHub">
 <meta property="og:title" content="LifeHub | {{ tagline }}">
@@ -35,17 +35,20 @@
 </nav>
 
 <main id="main">
-<section class="hero scene" data-phase="day">
-  <div class="disc" style="left:78%;top:22%;width:88px;height:88px;margin:-44px"></div>
-  {% include "_hills.html" %}
-  {% for f in scene_flowers %}{% include "_flower.html" %}{% endfor %}
-  <div class="hero-in">
-    <h1>One look, and you know your day</h1>
-    <p class="lead">Your habits, money, meals, to-dos and important papers in one private place. Every habit you finish today puts a flower on the hill.</p>
-    <div class="hero-ctas">
-      {% if g.user_id %}<a class="btn" href="{{ url_for('dashboard') }}">Open LifeHub</a>
-      {% else %}<a class="btn" href="{{ url_for('register') }}">Create a free account</a><p>No card needed</p>{% endif %}
+<section class="hero">
+  <div class="hero-top">
+    <div class="hero-text">
+      <h1>One look, and you know your day</h1>
+      <p class="lead">Your habits, money, meals, to-dos and important papers in one private place. Each thing you finish today opens a flower.</p>
+      <div class="hero-ctas">
+        {% if g.user_id %}<a class="btn" href="{{ url_for('dashboard') }}">Open LifeHub</a>
+        {% else %}<a class="btn" href="{{ url_for('register') }}">Create a free account</a><p>No card needed</p>{% endif %}
+      </div>
     </div>
+    {% set plate = public_plate() %}{% include "_plate.html" %}
+  </div>
+  <div class="hero-shot">
+    {% for size, w, h in [('wide', 1360, 760), ('tall', 390, 560)] %}{% for th in ['light', 'dark'] %}<img class="{{ size }} on-{{ th }}" src="{{ url_for('static', filename='images/today-' ~ size ~ '-' ~ th ~ '.webp') }}" width="{{ w }}" height="{{ h }}" alt="The Today page with sample entries: what is due, today's habits, what is coming up and money left per day" loading="lazy">{% endfor %}{% endfor %}
   </div>
 </section>
 
@@ -79,7 +82,7 @@
 </section>
 
 <section class="landing-section" id="how-it-works">
-  <h2>Three steps to a quieter morning</h2>
+  <h2>How it works</h2>
   <ol class="steps">
     <li><h3>Create an account</h3><p>An email and a password, and you're in.</p></li>
     <li><h3>Add one or two habits</h3><p>Start small. Use the other tools when you need them, or not at all.</p></li>

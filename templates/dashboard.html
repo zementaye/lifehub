@@ -3,21 +3,18 @@
 {% block meta_description %}What needs doing today, what is coming up, and how your month is going.{% endblock %}
 {% block content %}
 {% set left = flower_total - flower_done %}
-<section class="scene" id="scene" data-phase="{{ phase }}" data-hour="{{ hour }}" data-total="{{ flower_total }}" data-hidden-done="{{ [flower_done - (flowers | selectattr('done') | list | length), 0] | max }}">
-  <div class="disc" style="left:70%;top:30%"></div>
-  {% include "_hills.html" %}
-  {% for f in flowers %}{% include "_flower.html" %}{% endfor %}
-  <div class="scene-text">
+<header class="today-head" id="today" data-total="{{ flower_total }}" data-hidden-done="{{ flower_extra_done }}">
+  <div>
     <h1>{{ today.strftime('%A') }}, {{ today.day }} {{ today.strftime('%B') }}</h1>
-    {% if ethiopian %}<p class="eth">{{ ethiopian.label }}<span class="long"> in the Ethiopian calendar</span></p>{% endif %}
+    {% if ethiopian %}<p class="eth">{{ ethiopian.label }}</p>{% endif %}
     <p class="tally" id="tally" role="status">
-      {%- if not flower_total %}Nothing planned. Add a habit and it gets a flower here
-      {%- elif not left %}{{ 'Done for today' if flower_total == 1 else 'All ' ~ flower_total ~ ' done. The hill is in flower' }}
-      {%- elif not flower_done %}{{ flower_total }} thing{{ 's' if flower_total != 1 }} to do today
-      {%- else %}{{ flower_done }} of {{ flower_total }} done, {{ left }} to go{% endif -%}
+      {%- if not flower_total %}Nothing planned today
+      {%- elif not left %}{{ 'Done for today' if flower_total == 1 else 'All ' ~ flower_total ~ ' done' }}
+      {%- else %}{{ flower_done }} of {{ flower_total }} done{% endif -%}
     </p>
   </div>
-</section>
+  {% if flower_total %}{% include "_plate.html" %}{% endif %}
+</header>
 
 <form method="post" action="{{ url_for('capture_add') }}" class="capture-bar" id="quick">
   <label class="sr-only" for="quick-text">Add anything</label>
@@ -37,7 +34,7 @@
 
     <section class="card" aria-labelledby="today-h">
       <div class="card-head"><h2 id="today-h">To do today</h2><a href="{{ url_for('habits') }}">Edit habits</a></div>
-      <p class="all-done" id="all-done" {{ 'hidden' if left or not flower_total }}>{{ icon('flower-2') }}That's everything. Enjoy the rest of your day</p>
+      <p class="all-done" id="all-done" {{ 'hidden' if left or not flower_total }}>{{ icon('check') }}Everything for today is done</p>
 
       {% if due_now %}
         <p class="today-group">Due</p>

@@ -1,7 +1,0 @@
-{# One Meskel daisy (adey abeba) at f.x, f.y on the front hill. A bud until f.done. #}
-<svg class="flower {{ 'done' if f.done }}" {% if f.key %}data-flower="{{ f.key }}"{% endif %} viewBox="0 0 34 58" style="left:{{ f.x }}%;top:{{ f.y }}%;--s:{{ f.s }}" aria-hidden="true">
-  <path class="stem" d="M17 57C16 44 18 30 17 16"/><path class="leaf" d="M17 44c6-1 10-5 11-10-6 0-10 4-11 10ZM17 50c-5-1-9-4-10-9 5 0 9 3 10 9Z"/>
-  <path class="bud" d="M17 6c4 3 5 9 0 14-5-5-4-11 0-14Z"/>
-  <g class="petals">{% for a in range(0, 360, 45) %}<ellipse cx="17" cy="6.2" rx="3.7" ry="6.6" transform="rotate({{ a }} 17 14)"/>{% endfor %}</g>
-  <circle class="eye" cx="17" cy="14" r="4.2"/>
-</svg>

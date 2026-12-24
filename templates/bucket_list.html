@@ -46,7 +46,7 @@
 {% for grp in groups %}
   <section class="card">
     <div class="bucket-head">
-      <h2>{{ grp.emoji }} {{ grp.name }}</h2>
+      <h2><span class="emoji" aria-hidden="true">{{ grp.emoji }}</span>{{ grp.name }}</h2>
       <span class="bucket-head-right">
         {% if grp.total %}<span class="bucket-count">{{ grp.done }} of {{ grp.total }}</span>{% endif %}
         {% if grp.id %}{% set q = 'Remove the ' ~ grp.name ~ ' section' ~ ((' and its ' ~ grp.total ~ ' goal' ~ ('s' if grp.total != 1 else '')) if grp.total else '') ~ '?' %}{{ delete_btn(url_for('delete_bucket_category', category_id=grp.id), q, 'Remove ' ~ grp.name ~ ' section') }}{% endif %}
